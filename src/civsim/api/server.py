@@ -38,7 +38,12 @@ from civsim.world import SimulationEngine
 
 
 def new_run_id() -> str:
-    return f"{datetime.now():%Y%m%d}-{uuid.uuid4().hex[:4]}"
+    """日期-時間-4 個隨機字元，例如 20261129-025011-a3f9。
+
+    匯出 digiRunner 的存取紀錄時用 run_id 找紀錄，所以不同的 run 絕對不能同名。原本只有「日期-4 個字元」，
+    同一天每兩個 run 就有 65,536 分之一的機率撞到（2026-11-29 真的撞到過），所以加上時間。
+    """
+    return f"{datetime.now():%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:4]}"
 
 
 def create_recorded_app(config: SimConfig, out_root: str | Path = "runs") -> FastAPI:
@@ -50,12 +55,14 @@ def create_recorded_app(config: SimConfig, out_root: str | Path = "runs") -> Fas
     """
     from civsim.experiments.runner import run_meta
     from civsim.storage import JsonlRecorder
-    from civsim.storage.run_dirs import api_run_dir
+    from civsim.storage.run_dirs import api_run_dir, run_id_taken
 
     # 政府在 API 的另一端（civsim govern），world-api 不用自己建政府，也就不需要 LLM 的設定
     engine = SimulationEngine(config, government=None)
     # 世界建好了才建資料夾，設定有錯、開不起來時不會留下空的資料夾。建立引擎時還沒有任何東西要記錄
     run_id = new_run_id()
+    while run_id_taken(run_id, out_root):  # 已經有同名的 run：換一個，不能蓋掉它的紀錄
+        run_id = new_run_id()
     out = api_run_dir(out_root, config.name, run_id)
     recorder = engine.recorder = JsonlRecorder(out, meta={**run_meta(config), "run_id": run_id, "run_mode": "api"})
 

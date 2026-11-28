@@ -225,7 +225,7 @@ def main(argv: list[str] | None = None) -> None:
     p.set_defaults(func=cmd_govern)
 
     p = sub.add_parser("export-access-log", help="從 digiRunner 匯出某個 run 的存取紀錄（每次呼叫的時間、client、路徑、狀態碼）")
-    p.add_argument("run_id", help="civsim serve 啟動時印出的 run_id，例如 20261129-a572")
+    p.add_argument("run_id", help="civsim serve 啟動時印出的 run_id，例如 20261129-025011-a3f9")
     p.add_argument("--out", help="寫進哪個資料夾的 digirunner_access.jsonl；不給就用 civsim serve 在 runs/ 底下建的那個")
     p.add_argument("--container", help="digiRunner 的容器名稱；不給就自動找正在跑的那一個")
     p.set_defaults(func=cmd_export_access_log)

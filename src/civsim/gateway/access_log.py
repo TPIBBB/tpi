@@ -45,7 +45,7 @@ class AccessLogError(Exception):
 
 def check_run_id(run_id: str) -> None:
     if not _RUN_ID.fullmatch(run_id):
-        raise AccessLogError(f"run_id 格式不對：{run_id!r}（只能有英文、數字和 -，例如 20261129-a572）")
+        raise AccessLogError(f"run_id 格式不對：{run_id!r}（只能有英文、數字和 -，例如 20261129-025011-a3f9）")
 
 
 def query(run_id: str) -> str:

@@ -1,6 +1,7 @@
 """API 模式的紀錄：civsim serve 寫世界的紀錄、civsim govern 寫政府端的紀錄，同一個 run 放在同一個資料夾。"""
 
 import json
+import re
 
 import pytest
 
@@ -9,7 +10,9 @@ import httpx
 from fastapi.testclient import TestClient
 
 from civsim.agents.llm_client import LLMCall
+from civsim.api import server
 from civsim.api.server import create_app, create_recorded_app
+from civsim.gateway.access_log import check_run_id
 from civsim.gateway.client import HttpWorldClient, RunInvalid, run_government
 from civsim.gateway.govern_log import run_and_record
 from civsim.storage.run_dirs import find_run_dir
@@ -119,6 +122,22 @@ def test_finished_run_keeps_old_government_record(tmp_path, small_config):
     before = (out / "government.json").read_text(encoding="utf-8")
     assert run_and_record(client, FakeLLMGov(), "fake", out)["days"] == 0  # 再跑一次：已經跑完，沒事可做
     assert (out / "government.json").read_text(encoding="utf-8") == before
+
+
+def test_run_id_has_time_and_is_safe_for_export():
+    run_id = server.new_run_id()
+    assert re.fullmatch(r"\d{8}-\d{6}-[0-9a-f]{4}", run_id)
+    check_run_id(run_id)  # 匯出存取紀錄時接受這個格式
+
+
+def test_new_run_never_reuses_an_existing_run_id(tmp_path, small_config, monkeypatch):
+    """抽到的 run_id 已經有資料夾（不管是哪份設定檔的）就換一個，不能蓋掉舊的紀錄。"""
+    (tmp_path / "group_b" / "20261129-000000-e7cd").mkdir(parents=True)
+    ids = iter(["20261129-000000-e7cd", "20261129-000000-a572"])
+    monkeypatch.setattr(server, "new_run_id", lambda: next(ids))
+    app = server.create_recorded_app(small_config, tmp_path)
+    assert app.state.run_id == "20261129-000000-a572"
+    assert list((tmp_path / "group_b" / "20261129-000000-e7cd").iterdir()) == []  # 舊的沒被動到
 
 
 def test_find_run_dir(tmp_path):
