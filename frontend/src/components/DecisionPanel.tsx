@@ -12,7 +12,10 @@ function DecisionRow({ d }: { d: GovDecision }) {
   return (
     <tr className={d.accepted ? undefined : "rejected"}>
       <td>{d.tick}</td>
-      <td>{DECISION_LABEL[d.type] ?? d.type}</td>
+      <td>
+        {DECISION_LABEL[d.type] ?? d.type}
+        {d.replayed && <span className="tag">沿用</span>}
+      </td>
       <td>{formatParams(d.params)}</td>
       <td>{d.reason}</td>
       <td>{d.accepted ? "✅ 執行" : `❌ 被拒：${d.rejected_reason ?? ""}`}</td>
@@ -27,18 +30,24 @@ export function DecisionPanel({ reports }: { reports: DisasterReport[] }) {
   return (
     <section>
       <h2>政府決策</h2>
+      <p className="hint">
+        「沿用」：政府沿用上一次的決策，當天沒有呼叫 LLM。政府當天沒有提出決策時不會有紀錄。
+      </p>
       <label className="hint">
         <input type="checkbox" checked={hideIdle} onChange={(e) => setHideIdle(e.target.checked)} />
         隱藏「不行動」
       </label>
-      {reports.map((r) => {
+      {reports.map((r, i) => {
+        // 這個天災週期從上一次評估期結束的隔天開始，第一次從第 0 回合開始
+        const cycleStart = i === 0 ? 0 : reports[i - 1].window_end + 1;
         const shown = hideIdle ? r.decisions.filter((d) => d.type !== "idle") : r.decisions;
         const rejected = r.decisions.filter((d) => !d.accepted).length;
+        const replayed = r.decisions.filter((d) => d.replayed).length;
         return (
           <div key={r.disaster_id}>
             <h3>
-              天災 {r.disaster_id}（第 {r.window_start}～{r.window_end} 回合評估）：共 {r.decisions.length} 個決策，
-              被拒 {rejected} 個
+              天災 {r.disaster_id}：第 {cycleStart}～{r.window_end} 回合（評估期 {r.window_start}～{r.window_end}）・
+              共 {r.decisions.length} 個決策，沿用 {replayed} 個，被拒 {rejected} 個
             </h3>
             {shown.length === 0 ? (
               <p className="hint">這次天災政府都選擇不行動</p>
@@ -50,8 +59,8 @@ export function DecisionPanel({ reports }: { reports: DisasterReport[] }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {shown.map((d, i) => (
-                    <DecisionRow key={`${d.tick}-${i}`} d={d} />
+                  {shown.map((d, j) => (
+                    <DecisionRow key={`${d.tick}-${j}`} d={d} />
                   ))}
                 </tbody>
               </table>

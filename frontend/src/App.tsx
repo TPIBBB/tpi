@@ -42,6 +42,7 @@ export default function App() {
     url.searchParams.set("run", runId);
     window.history.replaceState(null, "", url);
     setRunError(null);
+    setReports([]); // 先清空，避免載入中或讀取失敗時還顯示上一個實驗的決策
     loadRun(runId)
       .then(({ metrics, band, reports }) => {
         setMetrics(metrics);
@@ -49,7 +50,10 @@ export default function App() {
         setReports(reports);
         setOfflineFile(null);
       })
-      .catch((err) => setRunError(`讀不到實驗 ${runId}：${err}`));
+      .catch((err) => {
+        setReports([]);
+        setRunError(`讀不到實驗 ${runId}：${err}`);
+      });
   }, [runId, setMetrics]);
 
   async function loadFile(file: File) {

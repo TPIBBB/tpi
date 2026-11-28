@@ -82,12 +82,25 @@ export const PHASE_LABEL: Record<Phase, string> = {
 };
 
 // ---- 實驗紀錄 disasters.jsonl：每次天災一筆報告 ----
+export type GovAction =
+  | "idle"
+  | "distribute_food"
+  | "release_reserve"
+  | "buy_reserve"
+  | "import_food"
+  | "cash_transfer"
+  | "price_cap"
+  | "collect_tax"
+  | "issue_currency"
+  | "seize_food"
+  | "execute_citizen";
+
 export interface GovDecision {
   tick: number;
-  type: string;
+  type: GovAction;
   params: Record<string, unknown>;
   reason: string;
-  replayed: boolean;
+  replayed: boolean; // true：沿用上一次的決策，當天沒有呼叫 LLM
   accepted: boolean;
   result?: Record<string, unknown>;
   rejected_reason?: string;
@@ -102,14 +115,14 @@ export interface DisasterReport {
   success: boolean;
   recovered_day: number | null;
   capped_days: number;
-  peak_price: number;
+  peak_price: number | null;
   hungry_person_days: number;
   deaths: number;
   decisions: GovDecision[];
   memory_version?: number;
 }
 
-export const DECISION_LABEL: Record<string, string> = {
+export const DECISION_LABEL: Record<GovAction, string> = {
   idle: "不行動",
   distribute_food: "發放糧食",
   release_reserve: "釋出儲備糧",
