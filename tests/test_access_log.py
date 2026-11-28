@@ -121,6 +121,24 @@ def test_cli(tmp_path, monkeypatch, capsys):
     assert (tmp_path / "digirunner_access.jsonl").exists()
 
 
+def test_cli_finds_the_run_folder(tmp_path, monkeypatch, capsys):
+    """不給 --out：寫進 civsim serve 建的 runs/<config 名稱>/<run_id>/。"""
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "runs" / "group_b" / "r1").mkdir(parents=True)
+    monkeypatch.setattr(access_log.subprocess, "run", FakeDocker())
+    main(["export-access-log", "r1"])
+    assert (tmp_path / "runs" / "group_b" / "r1" / "digirunner_access.jsonl").exists()
+
+
+def test_cli_without_run_folder(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    docker = FakeDocker()
+    monkeypatch.setattr(access_log.subprocess, "run", docker)
+    with pytest.raises(SystemExit):
+        main(["export-access-log", "r1"])
+    assert "找不到 run r1 的紀錄資料夾" in capsys.readouterr().out and docker.calls == []
+
+
 def test_cli_failure_exits_1(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(access_log.subprocess, "run", FakeDocker(ps=""))
     with pytest.raises(SystemExit) as e:

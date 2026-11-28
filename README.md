@@ -331,8 +331,12 @@ civsim govern
 
 `civsim govern --base-url <網址>` 可以改連 digiRunner；`--controller llm` 改用 LLM 政府（等 Agent 串接供應商後可用）。
 PostgreSQL 與 digiRunner 用 `docker compose up` 啟動。讓政府經過 digiRunner 呼叫（身分驗證、權限）的設定方式見
-[docs/digirunner_setup.md](docs/digirunner_setup.md)。經過 digiRunner 跑完後，`civsim export-access-log <run_id> --out <資料夾>`
+[docs/digirunner_setup.md](docs/digirunner_setup.md)。經過 digiRunner 跑完後，`civsim export-access-log <run_id>`
 可以匯出這個 run 的存取紀錄。
+
+紀錄寫在 `runs/<config 名稱>/<run_id>/`：世界的紀錄由 `civsim serve` 寫（和 `civsim run` 相同的檔案），
+政府的 LLM 呼叫（`llm_calls.jsonl`）和這次政府的設定與結果（`government.json`）由 `civsim govern` 寫進同一個資料夾，
+所以兩個終端機要在同一個專案資料夾執行。
 
 # 專案結構
 

@@ -1,6 +1,6 @@
 """world-api：把模擬引擎包成 HTTP 服務，註冊到 digiRunner 後面。
 
-啟動：civsim serve --config configs/baseline.yaml
+啟動：civsim serve --config configs/baseline.yaml（世界的紀錄寫進 runs/<config 名稱>/<run_id>/）
 文件：http://localhost:8000/docs
 
 /world/*   給前端視覺化讀取（前端在另一個 repo：TPIBBB/tpi_frontend），只能讀，不能推進世界
@@ -18,17 +18,21 @@
 
 from __future__ import annotations
 
+import json
 import os
 import threading
 import uuid
+from collections.abc import Callable
 from dataclasses import asdict
 from datetime import datetime
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from civsim.api.government import ApiError, create_government_router
+from civsim.config import SimConfig
 from civsim.models import Event
 from civsim.world import SimulationEngine
 
@@ -37,7 +41,39 @@ def new_run_id() -> str:
     return f"{datetime.now():%Y%m%d}-{uuid.uuid4().hex[:4]}"
 
 
-def create_app(engine: SimulationEngine, run_id: str | None = None) -> FastAPI:
+def create_recorded_app(config: SimConfig, out_root: str | Path = "runs") -> FastAPI:
+    """civsim serve 用：建立引擎與 world-api，世界的紀錄寫進 runs/<config 名稱>/<run_id>/。
+
+    檔案和本機模式（civsim run）相同：meta.json（多了 run_id 與 run_mode）、events / metrics / citizens /
+    disasters / memory.jsonl，run 跑完再寫 summary.json。沒有 summary.json 代表這個 run 沒跑完。
+    政府的 LLM 呼叫在 civsim govern 那端，由 govern 寫進同一個資料夾（gateway/govern_log.py）。
+    """
+    from civsim.experiments.runner import run_meta
+    from civsim.storage import JsonlRecorder
+    from civsim.storage.run_dirs import api_run_dir
+
+    # 政府在 API 的另一端（civsim govern），world-api 不用自己建政府，也就不需要 LLM 的設定
+    engine = SimulationEngine(config, government=None)
+    # 世界建好了才建資料夾，設定有錯、開不起來時不會留下空的資料夾。建立引擎時還沒有任何東西要記錄
+    run_id = new_run_id()
+    out = api_run_dir(out_root, config.name, run_id)
+    recorder = engine.recorder = JsonlRecorder(out, meta={**run_meta(config), "run_id": run_id, "run_mode": "api"})
+
+    def finish() -> None:
+        (out / "summary.json").write_text(json.dumps(engine.summary(), ensure_ascii=False, indent=2),
+                                          encoding="utf-8")
+        recorder.close()
+        print(f"\nrun {run_id} 跑完了，世界的紀錄在 {out}")
+
+    app = create_app(engine, run_id=run_id, on_finish=finish)
+    app.state.out_dir = out
+    app.state.recorder = recorder
+    return app
+
+
+def create_app(engine: SimulationEngine, run_id: str | None = None,
+               on_finish: Callable[[], None] | None = None) -> FastAPI:
+    """on_finish：run 跑完時呼叫一次（create_recorded_app 用來寫 summary.json）。"""
     app = FastAPI(title="civsim world-api")
     app.state.run_id = run_id or new_run_id()
     lock = threading.Lock()  # 同一時間只有一個請求能推進世界
@@ -49,7 +85,7 @@ def create_app(engine: SimulationEngine, run_id: str | None = None) -> FastAPI:
     def api_error(request: Request, exc: ApiError):
         return JSONResponse(status_code=exc.status_code, content={"error": exc.error, "message": exc.message})
 
-    app.include_router(create_government_router(engine, app.state.run_id, lock, event_log))
+    app.include_router(create_government_router(engine, app.state.run_id, lock, event_log, on_finish))
 
     @app.get("/world/state")
     def world_state():

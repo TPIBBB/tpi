@@ -43,10 +43,14 @@ class AccessLogError(Exception):
     """匯出失敗。訊息可以直接給使用者看。"""
 
 
-def query(run_id: str) -> str:
-    """查某個 run 的 SQL。run_id 只能有英數字和 -，所以直接放進 SQL 也不會被當成指令。"""
+def check_run_id(run_id: str) -> None:
     if not _RUN_ID.fullmatch(run_id):
         raise AccessLogError(f"run_id 格式不對：{run_id!r}（只能有英文、數字和 -，例如 20261129-a572）")
+
+
+def query(run_id: str) -> str:
+    """查某個 run 的 SQL。run_id 只能有英數字和 -，所以直接放進 SQL 也不會被當成指令。"""
+    check_run_id(run_id)
     where = f"URL LIKE '%/runs/{run_id}/%'"
     return (
         "SELECT q.ID, q.RTIME, q.CID, q.MODULE_NAME, q.URL, r.HTTP_STATUS, r.EXE_STATUS, r.ELAPSE, r.ERR_MSG "
@@ -120,7 +124,7 @@ def write(rows: list[dict], out_dir: Path) -> Path:
 
 def export(run_id: str, out_dir: Path, container: str | None = None,
            runner: Runner | None = None) -> tuple[Path, list[dict]]:
-    query(run_id)  # 先檢查 run_id，格式錯就不用去找 docker
+    check_run_id(run_id)  # 格式錯就不用去找 docker
     rows = fetch(run_id, container or find_container(runner), runner)
     if not rows:
         raise AccessLogError(

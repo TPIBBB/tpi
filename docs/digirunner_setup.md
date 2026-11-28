@@ -241,20 +241,30 @@ python -m civsim govern --base-url http://localhost:31080
 
 ## 匯出存取紀錄
 
-digiRunner 會記下每一次經過它的呼叫（要先做第 5 步的「打開存取紀錄」）。實驗跑完後，把這個 run 的紀錄匯出：
+經過 world-api 跑的 run，紀錄都在 `civsim serve` 建的資料夾 `runs/<config 名稱>/<run_id>/`：
+
+| 檔案 | 誰寫的 | 內容 |
+|---|---|---|
+| `meta.json`、`events.jsonl`、`metrics.jsonl`、`citizens.jsonl`、`disasters.jsonl`、`memory.jsonl`、`summary.json` | `civsim serve` | 世界的紀錄，和本機模式（`civsim run`）相同。`summary.json` 在 run 跑完時才寫，**沒有它代表沒跑完** |
+| `llm_calls.jsonl`、`government.json` | `civsim govern` | 政府每次呼叫 LLM 的紀錄；這次政府的設定與結果（有沒有經過 digiRunner、換 token 次數、跑完還是中途停止） |
+| `digirunner_access.jsonl` | `civsim export-access-log` | digiRunner 的存取紀錄，見下面 |
+
+`civsim serve` 和 `civsim govern` 要在**同一個專案資料夾**執行，govern 才找得到這個資料夾。
+
+digiRunner 會記下每一次經過它的呼叫（要先做第 5 步的「打開存取紀錄」）。run 跑完後匯出：
 
 ```powershell
-python -m civsim export-access-log <run_id> --out runs/api/<run_id>
+python -m civsim export-access-log <run_id>
 ```
 
-`run_id` 是 `civsim serve` 啟動時印出的那個；`--out` 是這個 run 的紀錄資料夾，會寫入裡面的 `digirunner_access.jsonl`。
-（`civsim serve` 目前還不會自己存世界的紀錄，這部分還在做，先自己指定一個資料夾。）輸出範例：
+`run_id` 是 `civsim serve` 啟動時印出的那個。指令會自己找到上面的資料夾，寫入 `digirunner_access.jsonl`；
+資料夾不在 `runs/` 底下時用 `--out` 指定。輸出範例：
 
 ```
 run 20261129-a572：2 次經過 digiRunner 的呼叫（2026-11-29 01:41:02 ~ 2026-11-29 01:41:02）
   200     1 次  civsim-gov
   403     1 次  （被擋下）：Token Violates Scope Authorization Access Settings
-已寫入 runs\api\20261129-a572\digirunner_access.jsonl
+已寫入 runs\baseline\20261129-a572\digirunner_access.jsonl
 ```
 
 `digirunner_access.jsonl` 一行是一次呼叫：
