@@ -312,7 +312,7 @@ run 20261129-a572：2 次經過 digiRunner 的呼叫（2026-11-29 01:41:02 ~ 202
 |---|---|
 | 9 條路徑的 `apiCacheFlag` 是 `"1"` | ✅ 已確認是**不快取**（digiRunner 原始碼：`"2"` 是自動快取、`"3"` 是固定快取），所以政府每天拿到的觀察都是最新的 |
 | 政府 client 不被限流 | ✅ 檢查腳本第 7 項 |
-| `X-Run-Id` 有沒有被 digiRunner 轉送給 world-api、有沒有寫進 digiRunner 的存取紀錄 | ⬜ **還沒驗證**，是第 3 週「存取紀錄對應到每個 run」的工作 |
+| `X-Run-Id` 有沒有被 digiRunner 轉送給 world-api | ⬜ 還沒驗證。不影響存取紀錄：digiRunner 的紀錄不存 header，對應 run 靠的是網址裡的 run_id（見下面「存取紀錄對應得到每個 run」） |
 | Linux 上的連線設定（第 0 步） | ⬜ 還沒在 Linux 上實測 |
 | 存取紀錄對應得到每個 run | ✅ digiRunner 的紀錄有網址（含 run_id）和 client，用 `civsim export-access-log` 匯出。2026-11-29 實測：`configs/baseline.yaml` 跑完 214 天，438 次呼叫全部對得到這個 run。**不需要 `X-Run-Id`**：digiRunner 的存取紀錄不存 header，對應 run 靠的是網址裡的 run_id |
 | LLM 政府經過 digiRunner 跑完整個 run | ✅ 2026-11-29 用 `configs/group_b.yaml` 實測：21 天、反思 1 次，44 次呼叫全部放行，約 3.5 分鐘（不含 Modal 冷啟動） |
