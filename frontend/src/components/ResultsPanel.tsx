@@ -35,11 +35,17 @@ interface CardProps {
   prev?: DisasterReport;
   hungry: number | null;
   prevHungry?: number | null;
+  selected: boolean;
+  onClick: () => void;
 }
 
-function ResultCard({ r, prev, hungry, prevHungry }: CardProps) {
+function ResultCard({ r, prev, hungry, prevHungry, selected, onClick }: CardProps) {
   return (
-    <div className={`card ${r.success ? "ok" : "fail"}`}>
+    <div
+      className={`card clickable ${r.success ? "ok" : "fail"}${selected ? " selected" : ""}`}
+      onClick={onClick}
+      title="點一下，在下方查看這組的糧價與決策"
+    >
       <div className="card-title">{r.success ? "✅ 有恢復" : "❌ 沒有恢復"}</div>
       <dl>
         <dt>最高糧價</dt>
@@ -68,7 +74,13 @@ function ResultCard({ r, prev, hungry, prevHungry }: CardProps) {
 }
 
 /** 同時讀所有已發布的實驗，每次天災一列、每組一欄，比較結果 */
-export function ResultsPanel({ runs }: { runs: PublishedRun[] }) {
+interface ResultsPanelProps {
+  runs: PublishedRun[];
+  selectedId: string | null; // 下方正在顯示的實驗，卡片會加上外框
+  onSelect: (id: string) => void;
+}
+
+export function ResultsPanel({ runs, selectedId, onSelect }: ResultsPanelProps) {
   const [results, setResults] = useState<RunResult[]>([]);
   const [error, setError] = useState<string | null>(null);
 
@@ -85,7 +97,7 @@ export function ResultsPanel({ runs }: { runs: PublishedRun[] }) {
   return (
     <section>
       <h2>實驗結果比較</h2>
-      <p className="hint">↓ 比同一組上一次天災低（進步）　↑ 比上一次高（退步）　滑鼠移到項目名稱上可以看說明</p>
+      <p className="hint">↓ 比同一組上一次天災低（進步）　↑ 比上一次高（退步）　滑鼠移到項目名稱上可以看說明　點卡片可以在下方查看那一組</p>
       <div className="results" style={{ gridTemplateColumns: `5rem repeat(${results.length}, 1fr)` }}>
         <div />
         {results.map((x) => (
@@ -113,6 +125,8 @@ export function ResultsPanel({ runs }: { runs: PublishedRun[] }) {
                   prev={prev}
                   hungry={maxHungry(x.metrics, cycleStart(x.reports, i), r.window_end)}
                   prevHungry={prev ? maxHungry(x.metrics, cycleStart(x.reports, i - 1), prev.window_end) : undefined}
+                  selected={x.run.id === selectedId}
+                  onClick={() => onSelect(x.run.id)}
                 />
               );
             })}

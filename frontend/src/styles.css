@@ -34,3 +34,6 @@ tr.rejected { color: #b42318; }
 .card dd { margin: 0; text-align: right; }
 .better { color: #16a34a; }
 .worse { color: #dc2626; }
+.card.clickable { cursor: pointer; transition: box-shadow 0.15s; }
+.card.clickable:hover { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); }
+.card.selected { outline: 2px solid #2563eb; }

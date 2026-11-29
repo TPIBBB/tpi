@@ -34,6 +34,7 @@ src/
   useWorld.ts         每 2 秒讀取一次世界狀態
   components/         各區塊：市場、居民、指標、事件、糧價圖
   components/DecisionPanel.tsx  政府決策（讀 disasters.jsonl）
+  components/ResultsPanel.tsx   實驗結果比較（同時讀所有已發布的實驗）
   App.tsx             版面
 ```
 
