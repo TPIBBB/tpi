@@ -67,11 +67,13 @@ class ClientCredentials:
 
 
 class HttpWorldClient:
-    def __init__(self, base_url: str | None = None, run_id: str | None = None, *,
+    def __init__(self, base_url: str | None = None, *, run_id: str | None = None,
                  credentials: ClientCredentials | None = None,
                  http=None, max_retries: int = 3, backoff: float = 1.0, timeout: float = 30,
                  sleep: Callable[[float], None] = time.sleep):
-        """http：測試時可以傳入現成的 httpx.Client（例如 FastAPI 的 TestClient）。
+        """除了 base_url，其他參數都只能用名字指定（例如 run_id=...），避免參數順序改變時被悄悄傳錯。
+
+        http：測試時可以傳入現成的 httpx.Client（例如 FastAPI 的 TestClient）。
         max_retries：失敗後最多再試幾次；第 n 次重試前等 backoff × 2^(n-1) 秒。
         run_id：不給就用 world-api 目前唯一的 run。
         credentials：digiRunner 的 client 帳密，不給就讀環境變數；直連 world-api 時用不到。
@@ -92,7 +94,8 @@ class HttpWorldClient:
         self.token_requests = 0  # 向 digiRunner 申請 token 的次數
 
         self.run_id = run_id or self._only_run()
-        self.http.headers["X-Run-Id"] = self.run_id  # 讓 digiRunner 的存取紀錄能對應到模擬紀錄
+        # docs/api.md 的約定。digiRunner 的存取紀錄不存 header，對應 run 靠的是政府路徑網址裡的 run_id
+        self.http.headers["X-Run-Id"] = self.run_id
 
     @property
     def client_id(self) -> str:

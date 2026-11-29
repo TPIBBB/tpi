@@ -56,18 +56,34 @@ def cmd_experiment(args) -> None:
 def cmd_serve(args) -> None:
     import uvicorn
 
-    from civsim.api.server import create_app
-    from civsim.world import SimulationEngine
+    from civsim.api.server import create_recorded_app
 
-    engine = SimulationEngine(load_config(args.config, seed=args.seed))
-    app = create_app(engine)
+    app = create_recorded_app(load_config(args.config, seed=args.seed), args.out)
     print(f"run_id = {app.state.run_id}（政府的路徑：/runs/{app.state.run_id}/government/...）")
-    uvicorn.run(app, host=args.host, port=args.port)
+    print(f"世界的紀錄寫入 {app.state.out_dir}")
+    try:
+        uvicorn.run(app, host=args.host, port=args.port)
+    finally:
+        app.state.recorder.close()  # 跑到一半停掉時，已經跑完的天數也要寫進檔案
+
+
+def _run_dir_or_exit(run_id: str, out: str | None) -> Path | None:
+    """--out 有給就用它；沒給就到 runs/ 底下找 civsim serve 建的資料夾，找不到回傳 None。"""
+    from civsim.storage.run_dirs import find_run_dir
+
+    if out:
+        return Path(out)
+    try:
+        return find_run_dir(run_id)
+    except ValueError as e:
+        print(e)
+        raise SystemExit(1) from None
 
 
 def cmd_govern(args) -> None:
     from civsim.agents import NoGovernment, make_government
-    from civsim.gateway.client import HttpWorldClient, RunInvalid, run_government
+    from civsim.gateway.client import HttpWorldClient, RunInvalid
+    from civsim.gateway.govern_log import run_and_record
 
     check_llm_settings(args.controller == "llm", args.strict)
     controller = NoGovernment() if args.controller == "none" else make_government()
@@ -86,9 +102,16 @@ def cmd_govern(args) -> None:
 
     try:
         client = HttpWorldClient(args.base_url, run_id=args.run_id, max_retries=args.retries)
+        out = _run_dir_or_exit(client.run_id, args.out)
+        if out is None and args.controller == "llm":
+            print(f"runs/ 底下找不到 run {client.run_id} 的紀錄資料夾，LLM 的呼叫紀錄會沒地方存，所以不開始。\n"
+                  "civsim serve 和 civsim govern 要在同一個專案資料夾執行；或用 --out 指定資料夾")
+            raise SystemExit(1)
         print(f"run_id = {client.run_id}，政府 = {args.controller}")
-        summary = run_government(client, controller, on_day=None if args.quiet else show,
-                                 on_reflect=show_reflection)
+        print(f"政府端的紀錄寫入 {out}" if out else
+              f"⚠ runs/ 底下找不到 run {client.run_id} 的紀錄資料夾，這次政府端不留紀錄（可以用 --out 指定）")
+        summary = run_and_record(client, controller, args.controller, out,
+                                 on_day=None if args.quiet else show, on_reflect=show_reflection)
     except RunInvalid as e:
         print(f"\nrun 作廢：{e}")
         raise SystemExit(1) from None
@@ -96,6 +119,28 @@ def cmd_govern(args) -> None:
           f"逾時後確認已送達 {summary['recovered']} 次")
     if summary["token_requests"]:
         print(f"經過 digiRunner：以 client {client.client_id} 申請 token {summary['token_requests']} 次")
+
+
+def cmd_export_access_log(args) -> None:
+    from collections import Counter
+
+    from civsim.gateway.access_log import AccessLogError, check_run_id, export
+
+    try:
+        check_run_id(args.run_id)
+        out = _run_dir_or_exit(args.run_id, args.out)
+        if out is None:
+            raise AccessLogError(f"runs/ 底下找不到 run {args.run_id} 的紀錄資料夾"
+                                 "（civsim serve 會建立 runs/<config 名稱>/<run_id>/），用 --out 指定要存在哪裡")
+        path, rows = export(args.run_id, out, container=args.container)
+    except AccessLogError as e:
+        print(f"匯出失敗：{e}")
+        raise SystemExit(1) from None
+    print(f"run {args.run_id}：{len(rows)} 次經過 digiRunner 的呼叫（{rows[0]['time']} ~ {rows[-1]['time']}）")
+    counts = Counter((r["client_id"] or "（被擋下）", r["http_status"], r["error"]) for r in rows)
+    for (client, status, error), n in sorted(counts.items(), key=lambda kv: str(kv[0])):
+        print(f"  {status}  {n:>4} 次  {client}" + (f"：{error}" if error else ""))
+    print(f"已寫入 {path}")
 
 
 def cmd_llm_check(args) -> None:
@@ -156,6 +201,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--seed", type=int)
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8000)
+    p.add_argument("--out", default="runs", help="世界的紀錄寫進 <out>/<config 名稱>/<run_id>/")
     p.set_defaults(func=cmd_serve)
 
     p = sub.add_parser("llm-check", help="呼叫一次 LLM 政府，確認 API key 與模型設定")
@@ -174,7 +220,15 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--retries", type=int, default=3, help="基礎設施錯誤最多重試幾次")
     p.add_argument("--quiet", action="store_true", help="不印每天的結果")
     p.add_argument("--strict", action="store_true", help="LLM 設定（模型、temperature、seed）沒鎖定就不執行，正式實驗用")
+    p.add_argument("--out", help="政府端的紀錄（llm_calls.jsonl、government.json）寫進哪個資料夾；"
+                                 "不給就用 civsim serve 在 runs/ 底下建的那個")
     p.set_defaults(func=cmd_govern)
+
+    p = sub.add_parser("export-access-log", help="從 digiRunner 匯出某個 run 的存取紀錄（每次呼叫的時間、client、路徑、狀態碼）")
+    p.add_argument("run_id", help="civsim serve 啟動時印出的 run_id，例如 20261129-025011-a3f9")
+    p.add_argument("--out", help="寫進哪個資料夾的 digirunner_access.jsonl；不給就用 civsim serve 在 runs/ 底下建的那個")
+    p.add_argument("--container", help="digiRunner 的容器名稱；不給就自動找正在跑的那一個")
+    p.set_defaults(func=cmd_export_access_log)
 
     args = parser.parse_args(argv)
     args.func(args)
