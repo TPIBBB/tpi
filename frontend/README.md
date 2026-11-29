@@ -32,7 +32,8 @@ src/
   api/types.ts        後端 /world/* 的資料格式（後端改格式時要同步更新）
   api/client.ts       呼叫 API
   useWorld.ts         每 2 秒讀取一次世界狀態
-  components/         各區塊：市場、居民、指標、事件
+  components/         各區塊：市場、居民、指標、事件、糧價圖
+  components/DecisionPanel.tsx  政府決策（讀 disasters.jsonl）
   App.tsx             版面
 ```
 
@@ -45,6 +46,13 @@ src/
 | `GET /world/events?since_tick=N` | 第 N 回合之後的事件 |
 
 需要新的資料時，在後端 repo 的 `src/civsim/api/server.py` 新增 `/world/*` 路徑，並更新這裡的 `src/api/types.ts`。
+
+已發布的實驗（`public/runs/<id>/`，網址加 `?run=<id>`）：
+
+| 檔案 | 內容 |
+|---|---|
+| `metrics.jsonl` | 每回合指標 |
+| `disasters.jsonl` | 每次天災的報告：是否恢復、最高糧價、挨餓、死亡，以及政府每回合的決策 |
 
 ## 待辦
 

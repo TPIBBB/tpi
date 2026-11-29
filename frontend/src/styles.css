@@ -21,3 +21,4 @@ tr.dead { color: #9aa5b1; text-decoration: line-through; }
 h3 { font-size: 0.95rem; margin: 1rem 0 0.4rem; }
 .hint { font-size: 0.85rem; color: #6b7280; }
 tr.rejected { color: #b42318; }
+.tag { font-size: 0.75rem; color: #6b7280; background: #eef1f4; border-radius: 4px; padding: 0 0.3rem; margin-left: 0.3rem; }

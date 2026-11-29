@@ -39,7 +39,7 @@ export async function listRuns(): Promise<PublishedRun[]> {
   return JSON.parse(await getStatic("runs/index.json")) as PublishedRun[];
 }
 
-export async function loadRun(id: string,): Promise<{ metrics: TickMetrics[]; band: EquilibriumBand | null; reports: DisasterReport[] }> {
+export async function loadRun(id: string): Promise<{ metrics: TickMetrics[]; band: EquilibriumBand | null; reports: DisasterReport[] }> {
   const [metrics, disasters] = await Promise.all([
     getStatic(`runs/${id}/metrics.jsonl`),
     getStatic(`runs/${id}/disasters.jsonl`),
