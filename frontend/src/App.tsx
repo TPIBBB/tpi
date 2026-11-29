@@ -7,6 +7,7 @@ import { EventTimeline } from "./components/EventTimeline";
 import { MarketPanel } from "./components/MarketPanel";
 import { MetricsPanel } from "./components/MetricsPanel";
 import { PriceChart } from "./components/PriceChart";
+import { ResultsPanel } from "./components/ResultsPanel";
 import { useWorld } from "./useWorld";
 
 // 靜態網站（GitHub Pages）沒有後端：不讀即時狀態，只看 public/runs/ 裡已發布的實驗
@@ -106,7 +107,8 @@ export default function App() {
 
       {runError && <p className="error">{runError}</p>}
       {live && error && <p className="error">連不到後端：{error}（請先在後端執行 civsim serve）</p>}
-
+      {runs.length > 0 && <ResultsPanel runs={runs} />}
+      
       {live && state && (
         <div className="grid">
           <MarketPanel state={state} />
