@@ -22,7 +22,9 @@ TODO(前端組)：確認需要的欄位後實作下列路徑（docs/api.md 的 D
 
 from __future__ import annotations
 
+import logging
 import threading
+from collections.abc import Callable
 from typing import Any
 
 from fastapi import APIRouter
@@ -96,15 +98,29 @@ def _decision_records(events: list[Event]) -> list[dict]:
     return records
 
 
-def create_government_router(engine, run_id: str, lock: threading.Lock, event_log: list[Event]) -> APIRouter:
+def create_government_router(engine, run_id: str, lock: threading.Lock, event_log: list[Event],
+                             on_finish: Callable[[], None] | None = None) -> APIRouter:
     """lock：同一時間只有一個請求能推進世界。
     event_log：世界前進時產生的事件都寫進這裡，前端從 GET /world/events 讀取。
+    on_finish：run 跑完（狀態變成 finished）時呼叫一次，例如寫 summary.json。
     """
     router = APIRouter(tags=["government"])
     engine.remote_reflection = True  # 政府在 API 的另一端，反思要等 POST memory
+    finished = False
 
     def status() -> str:
         return run_status(engine)
+
+    def after_advance() -> None:
+        """世界前進後呼叫（在 lock 裡）。寫紀錄失敗只記 log，不讓政府這次的請求失敗，因為世界已經前進了。"""
+        nonlocal finished
+        if on_finish is None or finished or status() != FINISHED:
+            return
+        finished = True
+        try:
+            on_finish()
+        except Exception:
+            logging.getLogger(__name__).exception("run %s 跑完後寫紀錄失敗", run_id)
 
     def next_tick() -> int | None:
         """下一個要決策的 tick；不是 awaiting_decision 時沒有意義，回傳 None。"""
@@ -154,6 +170,7 @@ def create_government_router(engine, run_id: str, lock: threading.Lock, event_lo
 
             events = engine.step(decided)
             event_log.extend(events)
+            after_advance()
             return {
                 "run_id": run_id,
                 "tick": tick,
@@ -177,6 +194,7 @@ def create_government_router(engine, run_id: str, lock: threading.Lock, event_lo
             check(rid, AWAITING_REFLECTION)
             events = engine.submit_memory(body.memory)
             event_log.extend(events)  # 記憶的結果與調回均衡狀態
+            after_advance()  # 最後一次天災的評估期剛好到最後一天時，run 在這裡跑完
             result = next(MEMORY_RESULTS[e.kind] for e in events if e.kind in MEMORY_RESULTS)
             return {
                 "run_id": run_id,
