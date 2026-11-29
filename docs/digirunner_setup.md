@@ -254,6 +254,9 @@ python -m civsim govern --base-url http://localhost:31080
 | `digirunner_access.jsonl` | `civsim export-access-log` | digiRunner 的存取紀錄，見下面 |
 
 `civsim serve` 和 `civsim govern` 要在**同一個專案資料夾**執行，govern 才找得到這個資料夾。
+`civsim serve` 用了 `--out`（紀錄不放在預設的 `runs/`）時，govern 和 `export-access-log` 找不到它，
+要用 `--out` 指定**這個 run 的資料夾**，例如 serve 用 `--out D:/exp` 時，govern 和匯出都加上
+`--out D:/exp/<config 名稱>/<run_id>`。
 
 digiRunner 會記下每一次經過它的呼叫（要先做第 5 步的「打開存取紀錄」）。run 跑完後匯出：
 
