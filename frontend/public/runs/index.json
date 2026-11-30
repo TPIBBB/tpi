@@ -1,4 +1,6 @@
 [
   { "id": "group_a", "label": "A 組試跑：沒有記憶、有社會規則、1 次天災（Qwen2.5-7B、gov-v4、seed 42）" },
-  { "id": "group_c", "label": "C 組試跑：有記憶、有社會規則、2 次天災（Qwen2.5-7B、gov-v4、seed 42）" }
+  { "id": "group_c", "label": "C 組試跑：有記憶、有社會規則、2 次天災（Qwen2.5-7B、gov-v4、seed 42）" },
+  { "id": "group_a/seed45", "label": "A 組正式實驗：無政府記憶、有社會規則、5 次乾旱（Qwen2.5-7B-Instruct、gov-v6、seed 45）" },
+  { "id": "group_c/seed45", "label": "C 組正式實驗：有政府記憶、有社會規則、5 次乾旱（Qwen2.5-7B-Instruct、gov-v6、seed 45）" }
 ]
