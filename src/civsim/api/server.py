@@ -34,6 +34,7 @@ from fastapi.responses import JSONResponse
 from civsim.api.government import ApiError, create_government_router
 from civsim.config import SimConfig
 from civsim.models import Event
+from civsim.storage import JsonlRecorder
 from civsim.world import SimulationEngine
 
 
@@ -46,6 +47,30 @@ def new_run_id() -> str:
     return f"{datetime.now():%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:4]}"
 
 
+class DailyFlushRecorder(JsonlRecorder):
+    """API 模式用的紀錄器：每記完一天（或一次天災報告、一版記憶）就寫進檔案。
+
+    檔案平常會先放在記憶體的緩衝區，關檔時才寫完。world-api 可能被直接關掉（關終端機、按垃圾桶圖示），
+    那時來不及關檔，緩衝區裡的紀錄就會不見。本機模式（civsim run）不受影響，還是用 JsonlRecorder。
+    """
+
+    def record_tick(self, world, events, metrics) -> None:
+        super().record_tick(world, events, metrics)
+        self.flush()
+
+    def record_disaster(self, report: dict) -> None:
+        super().record_disaster(report)
+        self.flush()  # 天災報告寫完後，世界會停下來等反思，可能等很久
+
+    def record_memory(self, version: int, text: str) -> None:
+        super().record_memory(version, text)
+        self.flush()
+
+    def flush(self) -> None:
+        for f in self._files.values():
+            f.flush()
+
+
 def create_recorded_app(config: SimConfig, out_root: str | Path = "runs") -> FastAPI:
     """civsim serve 用：建立引擎與 world-api，世界的紀錄寫進 runs/<config 名稱>/<run_id>/。
 
@@ -54,7 +79,6 @@ def create_recorded_app(config: SimConfig, out_root: str | Path = "runs") -> Fas
     政府的 LLM 呼叫在 civsim govern 那端，由 govern 寫進同一個資料夾（gateway/govern_log.py）。
     """
     from civsim.experiments.runner import run_meta
-    from civsim.storage import JsonlRecorder
     from civsim.storage.run_dirs import api_run_dir, run_id_taken
 
     # 政府在 API 的另一端（civsim govern），world-api 不用自己建政府，也就不需要 LLM 的設定
@@ -64,7 +88,8 @@ def create_recorded_app(config: SimConfig, out_root: str | Path = "runs") -> Fas
     while run_id_taken(run_id, out_root):  # 已經有同名的 run：換一個，不能蓋掉它的紀錄
         run_id = new_run_id()
     out = api_run_dir(out_root, config.name, run_id)
-    recorder = engine.recorder = JsonlRecorder(out, meta={**run_meta(config), "run_id": run_id, "run_mode": "api"})
+    meta = {**run_meta(config), "run_id": run_id, "run_mode": "api"}
+    recorder = engine.recorder = DailyFlushRecorder(out, meta=meta)  # 每天寫進檔案，直接關掉也不會掉資料
 
     def finish() -> None:
         (out / "summary.json").write_text(json.dumps(engine.summary(), ensure_ascii=False, indent=2),
