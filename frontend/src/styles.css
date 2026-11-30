@@ -22,3 +22,18 @@ h3 { font-size: 0.95rem; margin: 1rem 0 0.4rem; }
 .hint { font-size: 0.85rem; color: #6b7280; }
 tr.rejected { color: #b42318; }
 .tag { font-size: 0.75rem; color: #6b7280; background: #eef1f4; border-radius: 4px; padding: 0 0.3rem; margin-left: 0.3rem; }
+.results { display: grid; gap: 0.5rem; }
+.results-row { display: contents; }
+.results-head { font-weight: 600; font-size: 0.9rem; align-self: center; }
+.card { background: white; border: 1px solid #e1e4e8; border-left: 4px solid #9aa5b1; border-radius: 6px; padding: 0.5rem 0.75rem; font-size: 0.85rem; }
+.card.ok { border-left-color: #16a34a; }
+.card.fail { border-left-color: #dc2626; }
+.card.empty { color: #9aa5b1; border-left-color: #e1e4e8; display: flex; align-items: center; }
+.card-title { font-weight: 600; margin-bottom: 0.25rem; }
+.card dl { display: grid; grid-template-columns: auto 1fr; gap: 0.1rem 0.75rem; margin: 0; }
+.card dd { margin: 0; text-align: right; }
+.better { color: #16a34a; }
+.worse { color: #dc2626; }
+.card.clickable { cursor: pointer; transition: box-shadow 0.15s; }
+.card.clickable:hover { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); }
+.card.selected { outline: 2px solid #2563eb; }
