@@ -69,6 +69,9 @@ class GovernmentObservation:
     hungry: int = 0  # 昨天沒得吃的人數
     price_cap: dict[str, Any] | None = None  # 目前生效的價格上限
     citizens: list[dict[str, str]] = field(default_factory=list)  # 平民的 id 與類型（不含庫存）
+    # 各類型的挨餓人數 {"consumer": 0, "dependent": 5, ...}，加總等於 hungry。
+    # 只有總數時，政府分不出挨餓的是誰，補助指定 target_type 時會一直選錯對象（正式實驗 1 的 C 組）
+    hungry_by_type: dict[str, int] = field(default_factory=dict)
     recent_decisions: list[dict[str, Any]] = field(default_factory=list)  # 近期決策與被拒絕的理由
     # 這次週期內每天的成交價 [{"tick": 37, "price": 9.84}, ...]，最後一筆就是 prices 的昨天成交價。
     # 只給政府自己看過的價格，不給均衡區間（11/20 決定）：A、C 組在同一次天災內資訊對等，差距只來自跨天災的記憶
@@ -121,6 +124,31 @@ def _recipients(world: WorldState, params: dict):
             if (not only_hungry or c.hungry_days > 0) and (type_ is None or c.type == type_)]
 
 
+def hungry_by_type(world: WorldState) -> dict[str, int]:
+    """各類型活著的平民中有幾人挨餓（hungry_days > 0），每個類型都列出，沒人挨餓的是 0。"""
+    counts = {t.value: 0 for t in CitizenType}
+    for c in world.living():
+        if c.hungry_days > 0:
+            counts[c.type.value] += 1
+    return counts
+
+
+def _no_recipients_reason(world: WorldState, params: dict) -> str:
+    """沒有人符合條件時，說明是哪個條件把所有人篩掉，以及目前挨餓的是誰，政府才知道要改什麼。"""
+    only_hungry = _flag(params, "only_hungry")
+    type_ = _citizen_type(params)
+    hungry = {t: n for t, n in hungry_by_type(world).items() if n}
+    if type_ is not None and only_hungry:
+        why = f"指定 target_type={type_.value} 且 only_hungry=true，但挨餓的 {type_.value} 有 0 人"
+    elif type_ is not None:
+        why = f"沒有活著的 {type_.value}"
+    else:
+        why = "only_hungry=true，但目前沒有人挨餓"
+    if only_hungry and hungry:
+        why += "（目前挨餓的：" + "、".join(f"{t} {n} 人" for t, n in hungry.items()) + "）"
+    return f"沒有符合條件的平民：{why}"
+
+
 def _default_buy_price(world: WorldState) -> float:
     return round(world.market.customary_price * 2, 4)
 
@@ -151,7 +179,7 @@ def _validate(world: WorldState, d: GovernmentDecision, config: GovernmentConfig
         qty = _num(p, "qty_per_person")
         need = qty * len(_recipients(world, p))
         if need == 0:
-            return "沒有符合條件的平民"
+            return _no_recipients_reason(world, p)
         if need > gov.food_reserve + 1e-9:
             return f"儲備不足：需要 {need:g}，只有 {gov.food_reserve:g}"
         return None
@@ -182,7 +210,7 @@ def _validate(world: WorldState, d: GovernmentDecision, config: GovernmentConfig
         per = _num(p, "per_person")
         need = per * len(_recipients(world, p))
         if need == 0:
-            return "沒有符合條件的平民"
+            return _no_recipients_reason(world, p)
         if need > gov.budget + 1e-9:
             return f"預算不足：需要 {need:g}，只有 {gov.budget:g}"
         return None

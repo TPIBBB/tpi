@@ -1,0 +1,39 @@
+# A 組（學習曲線實驗）：LLM 政府、沒有記憶、有社會規則
+# 和 group_c_learning.yaml 只差在 government.memory，用來看「有記憶的政府有沒有越做越好」（docs/experiments/正式實驗1分析.md）。
+# 和正式實驗 1 的差別：8 次天災、每次天災完全相同（identical_cycles）、prompt gov-v7（看得到各類型的挨餓人數）
+name: group_a_learning
+seed: 45
+population: {producer_trader: 10, producer_self: 5, consumer: 20, dependent: 5}
+citizens:
+  wage: 12
+  harvest_min: 5
+  harvest_max: 9
+  noncompliance_rate: 0.3
+market:
+  base_price: 5.0
+  anchor_weight: 0.2
+government:
+  controller: llm    # 用 LLM 政府
+  budget: 1000
+  food_reserve: 100
+  memory: false      # A 組：沒有記憶，不反思
+  memory_max_chars: 6000   # 8 次天災的紀錄比較長；A 組沒有記憶用不到，和 C 組寫一樣的值
+  max_decisions_per_day: 1
+  call_policy: on_change   # 狀況沒變就沿用上次的決策、不呼叫 LLM；always = 每天呼叫
+disasters:
+  # 8 次天災，每次完全相同：穩定期固定 20 天、乾旱 8 天、評估 15 天，平民與市場每次用同一組亂數。
+  # 政府做一樣的事就會得到一樣的結果，結果的差異只來自政府的決策。共 8 × 43 = 344 天
+  count: 8
+  stable_days: 20
+  stable_jitter: 0
+  disaster_days: 8
+  evaluation_days: 15
+  food_multiplier: 0.2
+  identical_cycles: true
+equilibrium:
+  calibration_days: 80
+  burn_in_days: 20
+  k: 2.0
+social_rules:
+  path: rules/v0.yaml
+  mode: enforce      # A、C 組：違規就拒絕

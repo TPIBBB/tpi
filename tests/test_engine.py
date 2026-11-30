@@ -336,3 +336,42 @@ def test_replayed_decisions_are_marked_in_records(small_config):
     used = [c.used_llm for c in gov.calls]
     assert flags == [not u for u in used]  # 紀錄的標記和 LLM 呼叫紀錄一致
     assert all(r["accepted"] for r in engine.cycle_decisions)  # 重播的決策照常結算
+
+
+def test_observation_has_hungry_by_type(small_config):
+    engine = SimulationEngine(small_config, government=None)
+    engine.run(small_config.disasters.stable_days + 2)  # 天災開始後有人挨餓
+    obs = engine.government_observation()
+    assert sum(obs.hungry_by_type.values()) == obs.hungry
+
+
+def cycle_prices(engine) -> list[list[float]]:
+    by_cycle: dict[int, list[float]] = {}
+    for m in engine.history:
+        by_cycle.setdefault(m["disaster_id"], []).append(m["price"])
+    return list(by_cycle.values())
+
+
+def test_identical_cycles_repeat_exactly(small_config):
+    """identical_cycles：政府做一樣的事（這裡是不介入），每次天災的結果就完全相同。"""
+    same = replace(small_config, disasters=replace(small_config.disasters, identical_cycles=True))
+    engine = SimulationEngine(same, government=None)
+    engine.run()
+    first, second = cycle_prices(engine)
+    assert first == second
+    # 預設每個週期的亂數不同
+    default = SimulationEngine(small_config, government=None)
+    default.run()
+    assert cycle_prices(default)[0] != cycle_prices(default)[1]
+
+
+def test_identical_cycles_requires_no_jitter():
+    with pytest.raises(ValueError, match="identical_cycles"):
+        DisasterConfig(stable_jitter=5, identical_cycles=True)
+
+
+def test_report_has_disaster_start(small_config):
+    engine = SimulationEngine(small_config, government=None)
+    engine.run()
+    d = small_config.disasters
+    assert [r["disaster_start"] for r in engine.reports] == [d.stable_days, d.stable_days * 2 + d.disaster_days + d.evaluation_days]
