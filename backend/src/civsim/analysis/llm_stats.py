@@ -24,6 +24,8 @@ from typing import Any
 from civsim.world.government import GOV_ID
 
 PHASES = ("stable", "disaster", "evaluation")
+# 「天災剛開始」的天數：有記憶的政府如果學到了，天災一開始就該做對，不用像沒有記憶的政府每次重新摸索
+EARLY_DAYS = 5
 PHASE_NAMES = {"stable": "穩定期", "disaster": "天災", "evaluation": "評估期"}
 TOKEN_FIELDS = ("prompt_tokens", "output_tokens", "thinking_tokens", "total_tokens")
 
@@ -125,6 +127,9 @@ def summarize_decisions(events: list[dict], phases: dict[int, str | None]) -> di
 
 def summarize_disaster(report: dict) -> dict[str, Any]:
     decisions = report.get("decisions") or []
+    rejected = sum(1 for d in decisions if d.get("accepted") is False)
+    start = report.get("disaster_start")  # 舊的 disasters.jsonl 沒有這個欄位
+    early = [d for d in decisions if start is not None and start <= d.get("tick", -1) < start + EARLY_DAYS]
     return {
         "disaster_id": report.get("disaster_id"),
         "success": report.get("success"),
@@ -133,7 +138,12 @@ def summarize_disaster(report: dict) -> dict[str, Any]:
         "memory_version": report.get("memory_version"),
         "llm_decisions": sum(1 for d in decisions if not d.get("replayed")),
         "replayed_decisions": sum(1 for d in decisions if d.get("replayed")),
-        "rejected": sum(1 for d in decisions if d.get("accepted") is False),
+        "rejected": rejected,
+        # 學習曲線的主要指標：被拒比例沒有隨天災次數下降，代表同樣的錯誤一直重犯（包含重播的決策）
+        "rejected_rate": round(rejected / len(decisions), 3) if decisions else None,
+        # 天災開始後 EARLY_DAYS 天內的決策與被拒絕數；None = 舊的紀錄沒有 disaster_start
+        "early_decisions": len(early) if start is not None else None,
+        "early_rejected": sum(1 for d in early if d.get("accepted") is False) if start is not None else None,
         # LLM 親自做的決策種類（不含 idle），用來看每次天災的策略有沒有改變
         "llm_types": dict(Counter(d["type"] for d in decisions if not d.get("replayed") and d["type"] != "idle")),
     }
@@ -186,9 +196,16 @@ def format_summary(s: dict[str, Any]) -> str:
             result = "成功" if d["success"] else "失敗"
             day = f"評估期第 {d['recovered_day']} 天回到區間" if d["recovered_day"] else "沒有回到區間"
             types = "、".join(f"{t}×{n}" for t, n in d["llm_types"].items()) or "只有 idle"
+            early = ""
+            if d.get("early_decisions") is not None:
+                early = f"（天災前 {EARLY_DAYS} 天被拒 {d['early_rejected']}/{d['early_decisions']}）"
             lines.append(f"天災 {d['disaster_id']}：{result}（{day}），記憶第 {d['memory_version']} 版；"
-                         f"LLM 決策 {d['llm_decisions']} 個、重播 {d['replayed_decisions']} 個、拒絕 {d['rejected']} 個；"
+                         f"LLM 決策 {d['llm_decisions']} 個、重播 {d['replayed_decisions']} 個、拒絕 {d['rejected']} 個{early}；"
                          f"LLM 用了：{types}")
+        rates = [d.get("rejected_rate") for d in s["disasters"]]
+        if any(r is not None for r in rates):
+            curve = " → ".join("—" if r is None else f"{r:.0%}" for r in rates)
+            lines.append(f"被拒比例（學習曲線，越來越低代表有從經驗中學習）：{curve}")
     return "\n".join(lines)
 
 

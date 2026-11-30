@@ -119,3 +119,20 @@ def test_strict_refuses_unlocked_settings(monkeypatch, tmp_path):
     with pytest.raises(SystemExit):
         main(["run", "--config", "configs/group_a.yaml", "--strict", "--out", str(tmp_path)])
     assert not run  # 模擬沒有開始
+
+
+def test_disaster_summary_has_learning_curve_numbers():
+    from civsim.analysis.llm_stats import EARLY_DAYS, summarize_disaster
+
+    decisions = [{"tick": t, "type": "cash_transfer", "accepted": t % 2 == 0} for t in range(20, 30)]
+    s = summarize_disaster({"disaster_id": 1, "disaster_start": 22, "decisions": decisions})
+    assert s["rejected"] == 5 and s["rejected_rate"] == 0.5
+    early = [t for t in range(22, 22 + EARLY_DAYS)]
+    assert s["early_decisions"] == len(early) and s["early_rejected"] == sum(1 for t in early if t % 2)
+    # 舊的 disasters.jsonl 沒有 disaster_start：不算前幾天的指標
+    assert summarize_disaster({"disaster_id": 1, "decisions": decisions})["early_decisions"] is None
+
+
+def test_summary_prints_rejection_curve(run_dir):
+    text = format_summary(summarize_run(run_dir))
+    assert "被拒比例（學習曲線" in text

@@ -12,12 +12,14 @@ from civsim.agents.government import (
     build_reflection_prompt,
     build_system_prompt,
     build_trends,
+    disaster_record,
     parse_decisions,
     parse_lessons,
     parse_memory,
     render_lessons,
     render_memory,
     split_memory,
+    summarize_decisions,
 )
 from civsim.agents.llm import ParseError, ScriptedClient
 from civsim.config import GovernmentConfig
@@ -213,8 +215,8 @@ def test_reflection_prompt_is_a_chinese_summary():
     prompt = build_reflection_prompt(FULL_REPORT, "")
     assert prompt.startswith("## 這次天災（第 2 次，乾旱）的結果")
     assert "- 結果：失敗" in prompt and "有 4 天價格是被你的價格上限壓住的" in prompt
-    assert '- price_cap：2 次（第 26–27 天），參數：{"duration": 5, "price": 4.5}' in prompt
-    assert "其中 1 次被拒絕，理由：不能亂殺平民" in prompt
+    assert '- price_cap：2 次（第 26–27 天），通過的參數：{"duration": 5, "price": 4.5}' in prompt
+    assert '其中 1 次被拒絕（{"target": "c00"} ×1，最後一次的理由：不能亂殺平民）' in prompt
 
 
 def test_reflection_prompt_hides_equilibrium_band():
@@ -485,3 +487,37 @@ def test_system_prompt_groups_actions_and_asks_for_situation():
 def test_parse_decisions_ignores_situation():
     text = json.dumps({"situation": "價格連續上漲，可能在天災中", "actions": [{"type": "idle"}]}, ensure_ascii=False)
     assert [d.type for d in parse_decisions(text)[0]] == [GovernmentActionType.IDLE]
+
+
+def cash(tick, per, accepted=True, target="consumer", reason="沒有符合條件的平民：挨餓的 consumer 有 0 人"):
+    d = {"tick": tick, "type": "cash_transfer", "accepted": accepted,
+         "params": {"per_person": per, "only_hungry": True, "target_type": target}}
+    if not accepted:
+        d["rejected_reason"] = reason
+    return d
+
+
+def test_rejected_decisions_keep_their_params_in_the_summary():
+    """正式實驗 1 的 C 組：反思報告只寫「被拒絕 44 次」，記憶裡看不出是 target_type 選錯了。"""
+    decisions = [cash(1, 10, False), cash(2, 20, False, reason="沒有符合條件的平民：（目前挨餓的：dependent 5 人）"),
+                 cash(3, 10, target="dependent")]
+    line = summarize_decisions(decisions)[0]
+    # 金額不同（10、20）也算同一組：被拒絕的原因在 target_type，不在金額
+    assert '其中 2 次被拒絕（{"only_hungry": true, "target_type": "consumer"} ×2' in line
+    assert "最後一次的理由：沒有符合條件的平民：（目前挨餓的：dependent 5 人）" in line
+    assert '通過的參數：{"only_hungry": true, "per_person": 10, "target_type": "dependent"}' in line
+
+
+def test_disaster_record_keeps_the_most_rejected_decision():
+    report = {**FULL_REPORT, "decisions": [cash(t, 10, False) for t in range(3)] + [cash(9, 10)]}
+    record = disaster_record(report)
+    assert '被拒絕最多：cash_transfer {"only_hungry": true, "target_type": "consumer"} ×3' in record
+    assert "挨餓的 consumer 有 0 人" in record
+
+
+def test_prompt_shows_hungry_by_type():
+    obs = GovernmentObservation(tick=3, prices={"food": 5.0}, memory=None, hungry=5,
+                                hungry_by_type={"consumer": 0, "dependent": 5})
+    assert '"hungry_by_type": {' in build_prompt(obs) and '"dependent": 5' in build_prompt(obs)
+    # 舊的 world-api 沒有這個欄位時不顯示，不給 LLM 看空的東西
+    assert "hungry_by_type" not in build_prompt(GovernmentObservation(tick=3, prices={"food": 5.0}, memory=None))

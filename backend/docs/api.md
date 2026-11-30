@@ -111,6 +111,7 @@ architecture.md 的那一段要同步改成指向本文件。
     "population": 40,
     "deaths": 0,
     "hungry": 5,
+    "hungry_by_type": {"producer_trader": 0, "producer_self": 0, "consumer": 0, "dependent": 5},
     "price_cap": null,
     "citizens": [
       {"id": "c00", "type": "producer_trader"},
@@ -145,6 +146,7 @@ architecture.md 的那一段要同步改成指向本文件。
 | `budget`、`food_reserve` | 政府的預算與糧食儲備 |
 | `population`、`deaths` | 活著的人數、這次天災週期內的死亡人數 |
 | `hungry` | 昨天沒得吃的人數 |
+| `hungry_by_type` | 各類型平民的挨餓人數，每個類型都列出，加總等於 `hungry`（gov-v7 起）。補助指定 `target_type` 時，政府靠這個選對對象 |
 | `price_cap` | 目前生效的價格上限 `{"price": 12.0, "until": 40}`，沒有就是 `null` |
 | `citizens` | 平民的 id 與類型（**不含**存糧與存款） |
 | `recent_decisions` | 這次天災週期內最近 20 筆決策與結果，被拒絕的有 `rejected_reason` |

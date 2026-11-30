@@ -34,7 +34,9 @@ from civsim.world.government import (
 # v4：記憶字數上限、價格歷史；v5：說明價格上限的日子不算成功、反思報告拿掉均衡區間
 # v6：決策附上程式算好的趨勢與最近行動的效果、先寫 situation 再決定、行動分類；
 #     反思改成程式記錄天災結果 + LLM 只寫三個教訓清單、報告改成中文摘要
-GOV_PROMPT_VERSION = "gov-v6"
+# v7：觀察加上各類型的挨餓人數（hungry_by_type）；被拒絕的決策在反思報告與天災紀錄裡保留參數，
+#     教訓才記得住「是哪個參數被拒絕」（正式實驗 1：C 組同一個 target_type 被拒了五次天災）
+GOV_PROMPT_VERSION = "gov-v7"
 CALL_POLICIES = ("always", "on_change")
 HUNGRY_TOLERANCE = 0.1  # on_change：挨餓人數的變化在人口的 10% 以內算沒變
 
@@ -107,7 +109,7 @@ def build_system_prompt(action_types: Iterable[GovernmentActionType] = Governmen
 你要知道的事：
 - 一天就是一回合。你每天只能做一個決策，不想行動就回傳 idle 或空清單；多送的決策會被拒絕。
 - 沒有天災預報，也不會有人告訴你天災何時開始或結束，請從價格、挨餓與死亡人數的變化自己判斷。
-- 你看得到昨天的成交價、這次週期（上次重置以來）每天的成交價（price_history）、自己的預算與儲備、人口、死亡與挨餓人數、平民的 id 與類型、目前的價格上限，看不到平民各自的存糧與存款。
+- 你看得到昨天的成交價、這次週期（上次重置以來）每天的成交價（price_history）、自己的預算與儲備、人口、死亡與挨餓人數、各類型平民各有幾人挨餓（hungry_by_type）、平民的 id 與類型、目前的價格上限，看不到平民各自的存糧與存款。
 - 「程式幫你算好的趨勢」和「你最近的決策與之後的變化」是程式從上面這些資料算出來的，沒有額外的資訊。
 - 沒有人會告訴你正常的糧價是多少，請從價格歷史與你的記憶自己判斷。
 - 平民類型：producer_trader（種糧並賣掉多的）、producer_self（自耕自食，不買賣）、consumer（打工，用錢買糧）、dependent（不生產也不買賣，存糧吃完只能靠政府發糧）。
@@ -232,6 +234,7 @@ def build_prompt(obs: GovernmentObservation, hungry_history: dict[int, int] | No
         "population": obs.population,
         "deaths": obs.deaths,
         "hungry": obs.hungry,
+        "hungry_by_type": obs.hungry_by_type or None,  # 舊的 world-api 沒有這個欄位
         "price_cap": obs.price_cap,
         "citizens": obs.citizens,
     }
@@ -259,7 +262,7 @@ KIND_NAMES = {"drought": "乾旱"}
 
 # 天災報告裡不能給政府看的欄位：均衡區間是後台判定成功用的標準，給了等於先看答案（11/20 決定）。
 # 反思 prompt 是由下面的函式挑欄位寫成中文，本來就不會用到這些欄位；留著這個清單當作明確的約定。
-HIDDEN_REPORT_FIELDS = ("band",)
+HIDDEN_REPORT_FIELDS = ("band", "disaster_start")  # disaster_start：天災何時開始也不告訴政府（不提供預報）
 
 
 def split_memory(memory: str | None) -> tuple[list[str], str]:
@@ -334,19 +337,48 @@ def _decision_counts(decisions: list[dict]) -> list[tuple[str, list[dict]]]:
     return sorted(by_type.items(), key=lambda kv: -len(kv[1]))
 
 
+def _key_params(params: dict | None) -> str:
+    """決策參數裡「選對象、選條件」的部分（target_type、only_hungry 等非數字參數），不含金額與數量。
+
+    被拒絕的原因通常在這些參數（例如指定的類型沒有人挨餓），金額每次不同，用完整參數分組會把同一個錯誤拆成好幾組。
+    """
+    if not isinstance(params, dict):
+        return "{}"
+    return _params_text({k: v for k, v in params.items() if isinstance(v, (bool, str)) or v is None})
+
+
+def rejected_groups(decisions: list[dict]) -> list[tuple[str, str, int, str]]:
+    """被拒絕的決策依（類型、選對象的參數、拒絕原因的種類）分組，由多到少。
+
+    回傳 [(類型, 選對象的參數, 次數, 最後一次的完整理由)]。原因的種類是理由冒號前面的部分，
+    例如「沒有符合條件的平民」；完整理由裡的人數每天不同，不能拿來分組。
+    """
+    groups: dict[tuple[str, str, str], list[dict]] = {}
+    for d in decisions:
+        if d.get("accepted") is not False:
+            continue
+        reason = str(d.get("rejected_reason") or "未說明")
+        key = (str(d.get("type", "?")), _key_params(d.get("params")), reason.split("：", 1)[0])
+        groups.setdefault(key, []).append(d)
+    ordered = sorted(groups.items(), key=lambda kv: -len(kv[1]))
+    return [(type_, params, len(ds), str(ds[-1].get("rejected_reason") or "未說明"))
+            for (type_, params, _), ds in ordered]
+
+
 def summarize_decisions(decisions: list[dict]) -> list[str]:
-    """依類型統計這次週期的決策：次數、哪幾天、用過的參數、被拒絕的理由。逐筆列出對小模型來說太長也太雜。"""
+    """依類型統計這次週期的決策：次數、哪幾天、用過的參數、被拒絕的參數與理由。逐筆列出對小模型來說太長也太雜。"""
     lines = []
     for type_, ds in _decision_counts(decisions):
         line = f"- {type_}：{len(ds)} 次（{_tick_ranges([d.get('tick') for d in ds])}）"
         params = list(dict.fromkeys(_params_text(d.get("params")) for d in ds if d.get("accepted", True)))
         params = [p for p in params if p != "{}"]
         if params:
-            line += "，參數：" + "；".join(params[:3]) + ("等" if len(params) > 3 else "")
+            line += "，通過的參數：" + "；".join(params[:3]) + ("等" if len(params) > 3 else "")
         rejected = [d for d in ds if d.get("accepted") is False]
         if rejected:
-            reasons = list(dict.fromkeys(str(d.get("rejected_reason") or "未說明") for d in rejected))
-            line += f"，其中 {len(rejected)} 次被拒絕，理由：" + "；".join(reasons[:3])
+            # 被拒絕的也要寫出參數：只寫理由的話，記憶裡看不出是哪個 target_type 選錯了
+            groups = [f"{p} ×{n}，最後一次的理由：{r}" for _, p, n, r in rejected_groups(rejected)[:2]]
+            line += f"，其中 {len(rejected)} 次被拒絕（" + "；".join(groups) + "）"
         lines.append(line)
     return lines
 
@@ -384,6 +416,14 @@ def disaster_record(report: dict) -> str:
     if decisions is not None:
         counts = "、".join(f"{t}×{len(ds)}" for t, ds in _decision_counts(decisions))
         parts.append(f"決策：{counts or '沒有'}")
+        # 被拒絕最多的做法由程式寫進紀錄：LLM 寫的教訓不一定會記得參數，紀錄會一直留到下次天災
+        groups = rejected_groups(decisions)
+        if groups:
+            type_, params, n, reason = groups[0]
+            text = f"被拒絕最多：{type_} {params} ×{n}（{reason}）"
+            if len(groups) > 1:
+                text += "；其他被拒絕：" + "、".join(f"{t} {p} ×{k}" for t, p, k, _ in groups[1:3])
+            parts.append(text)
     return f"- 第 {report.get('disaster_id', '?')} 次（{kind}）：" + "；".join(parts)
 
 
@@ -401,7 +441,7 @@ def build_reflect_system_prompt(max_chars: int = DEFAULT_MEMORY_MAX_CHARS) -> st
 2. 在 analysis 用一兩句話說明為什麼會有這個結果
 3. 再整理三個清單：
    - worked（有效的做法）：在成功的天災中用過、而且有幫助的做法。還沒成功過就留空
-   - failed（無效的做法）：失敗時用的主要做法、被拒絕的決策（附上被拒絕的理由）
+   - failed（無效的做法）：失敗時用的主要做法、被拒絕的決策（寫出被拒絕的參數，例如 target_type，以及理由）
    - try_next（下次要試）：還沒試過、或只成功過一次（可能只是運氣）的做法
 
 注意：

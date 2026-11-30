@@ -77,6 +77,14 @@ class DisasterConfig:
     food_multiplier: float = 0.2  # 天災期間的收成倍率
     multiplier_jitter: float = 0.0  # 每次天災的倍率在 ±jitter 內隨機；0 = 每次相同
     schedule_seed: int = 0  # 只影響穩定期長度與天災強度，和 seed 分開，所有組別才會遇到相同的天災
+    # True = 每次天災週期完全相同：平民與市場每個週期都用同一組亂數。政府每次做一樣的事就會得到一樣的結果，
+    # 結果的差異只來自政府，用來看「有沒有越做越好」（學習曲線）。
+    # 要搭配 stable_jitter: 0、multiplier_jitter: 0；代價是天災的時間固定，政府可能學到「第幾天會有天災」
+    identical_cycles: bool = False
+
+    def __post_init__(self) -> None:
+        if self.identical_cycles and (self.stable_jitter or self.multiplier_jitter):
+            raise ValueError("identical_cycles: true 時，stable_jitter 與 multiplier_jitter 都要是 0，每次天災才會完全相同")
 
 
 

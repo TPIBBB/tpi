@@ -5,7 +5,7 @@ import pytest
 from civsim.config import GovernmentConfig, SimConfig
 from civsim.models import CitizenType
 from civsim.world.government import GovernmentActionType as T
-from civsim.world.government import GovernmentDecision, settle, validate
+from civsim.world.government import GovernmentDecision, hungry_by_type, settle, validate
 from civsim.world.setup import create_world
 
 CFG = GovernmentConfig()
@@ -94,3 +94,31 @@ def test_price_cap_duration(world):
     world.tick = 3
     settle(world, d(T.PRICE_CAP, price=4, duration=2), CFG)
     assert world.market.price_cap == 4 and world.market.price_cap_until == 4
+
+
+def make_hungry(world, type_, n):
+    for c in [c for c in world.living() if c.type == type_][:n]:
+        c.hungry_days = 1
+
+
+def test_hungry_by_type_lists_every_type(world):
+    make_hungry(world, CitizenType.DEPENDENT, 3)
+    counts = hungry_by_type(world)
+    assert set(counts) == {t.value for t in CitizenType}
+    assert counts["dependent"] == 3 and sum(counts.values()) == 3
+
+
+def test_rejection_says_which_condition_and_who_is_hungry(world):
+    """正式實驗 1 的 C 組：只說「沒有符合條件的平民」，政府看不出挨餓的其實是 dependent，同一個錯誤重犯了五次天災。"""
+    make_hungry(world, CitizenType.DEPENDENT, 5)
+    reason = validate(world, d(T.CASH_TRANSFER, per_person=10, only_hungry=True, target_type="consumer"), CFG)
+    assert reason.startswith("沒有符合條件的平民：")  # 開頭不變，舊的分析照樣分得出這一類
+    assert "target_type=consumer" in reason and "挨餓的 consumer 有 0 人" in reason
+    assert "目前挨餓的：dependent 5 人" in reason
+    # 指定對了就會通過
+    assert validate(world, d(T.CASH_TRANSFER, per_person=10, only_hungry=True, target_type="dependent"), CFG) is None
+
+
+def test_rejection_when_nobody_is_hungry(world):
+    reason = validate(world, d(T.DISTRIBUTE_FOOD, qty_per_person=1, only_hungry=True), CFG)
+    assert reason == "沒有符合條件的平民：only_hungry=true，但目前沒有人挨餓"

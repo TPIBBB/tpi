@@ -28,6 +28,7 @@ def evaluate_disaster(disaster, history: list[dict], band: EquilibriumBand,
     return {
         "disaster_id": disaster.id,
         "kind": disaster.kind,
+        "disaster_start": disaster.start_tick,  # 天災第一天；分析「天災剛開始時政府怎麼應對」用，不給政府看
         "window_start": disaster.end_tick + 1,
         "window_end": disaster.window_end,
         "band": band.to_dict(),
