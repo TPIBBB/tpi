@@ -68,6 +68,22 @@ def test_serve_and_govern_write_one_folder(tmp_path, small_config):
     assert info["llm"] is None  # controller 不是 llm
 
 
+def test_world_records_reach_the_file_every_day(tmp_path, small_config):
+    """world-api 可能被直接關掉（關終端機、按垃圾桶），所以每跑完一天就要寫進檔案，不能等到最後關檔。"""
+    app = create_recorded_app(small_config, tmp_path)
+    out = app.state.out_dir
+    client = HttpWorldClient(http=TestClient(app), backoff=0)
+    for tick in range(3):
+        client.submit(tick, [])
+    assert len(lines(out / "metrics.jsonl")) == 3  # 還沒關檔，就已經讀得到這 3 天
+    assert len(lines(out / "citizens.jsonl")) == 3 * small_config.n_citizens
+
+    tick = 3
+    while client.submit(tick, [])["status"] != "awaiting_reflection":
+        tick += 1
+    assert len(lines(out / "disasters.jsonl")) == 1  # 停下來等反思時，天災報告已經在檔案裡
+
+
 def test_finish_callback_runs_once(small_config):
     finished = []
     engine = SimulationEngine(small_config, government=None)
