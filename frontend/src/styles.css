@@ -1,27 +1,51 @@
 :root {
   font-family: system-ui, "Noto Sans TC", sans-serif;
   color: #1f2933;
-  background: #f7f8fa;
+  background: #f1f4f8;
 }
+body { margin: 0; }
 main { max-width: 1200px; margin: 0 auto; padding: 1rem; }
-header { display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
-h1 { font-size: 1.5rem; }
-h2 { font-size: 1.1rem; margin: 1.5rem 0 0.5rem; }
-.grid { display: grid; grid-template-columns: 1fr 2fr; gap: 1.5rem; }
+
+/* 上方標題列 */
+header {
+  display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
+  background: #1e3a5f; color: white;
+  padding: 0.75rem 1.25rem; border-radius: 10px; margin-bottom: 1rem;
+}
+h1 { font-size: 1.4rem; margin: 0; }
+header select { max-width: 100%; padding: 0.25rem; border-radius: 6px; border: none; }
+header button { padding: 0.25rem 0.6rem; border-radius: 6px; border: none; cursor: pointer; }
+.file { font-size: 0.85rem; margin-left: auto; color: #cbd5e1; }
+
+/* 每個區塊是一張白色卡片 */
+section {
+  background: white; border: 1px solid #e5e7eb; border-radius: 10px;
+  padding: 1rem 1.25rem; margin: 1rem 0; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+h2 { font-size: 1.1rem; margin: 0 0 0.75rem; }
+h3 { font-size: 0.95rem; margin: 1rem 0 0.4rem; }
+.grid { display: grid; grid-template-columns: 1fr 2fr; gap: 1rem; margin: 1rem 0; }
+.grid > section { margin: 0; }
+
+/* 表格：斑馬紋、標題列固定 */
 table { border-collapse: collapse; width: 100%; font-size: 0.85rem; background: white; }
-th, td { border: 1px solid #e1e4e8; padding: 0.25rem 0.5rem; text-align: left; }
-th { background: #eef1f4; }
+th, td { border: 1px solid #e1e4e8; padding: 0.3rem 0.5rem; text-align: left; }
+th { background: #eef1f4; position: sticky; top: 0; white-space: nowrap; }
+tbody tr:nth-child(even) td { background: #f9fafb; }
 tr.dead { color: #9aa5b1; text-decoration: line-through; }
-.events { list-style: none; padding: 0; margin: 0; max-height: 240px; overflow-y: auto; font-size: 0.8rem; background: white; border: 1px solid #e1e4e8; }
+tr.rejected { color: #b42318; }
+.table-scroll { max-height: 420px; overflow-y: auto; border: 1px solid #e1e4e8; border-radius: 6px; }
+.table-scroll table th:first-child, .table-scroll table td:first-child { border-left: none; }
+
+.events { list-style: none; padding: 0; margin: 0; max-height: 240px; overflow-y: auto; font-size: 0.8rem; background: white; border: 1px solid #e1e4e8; border-radius: 6px; }
 .events li { padding: 0.15rem 0.5rem; }
 .events li.failed { color: #b42318; }
 .tick { color: #6b7280; font-family: monospace; }
 .error { color: #b42318; }
-.file { font-size: 0.85rem; margin-left: auto; }
-h3 { font-size: 0.95rem; margin: 1rem 0 0.4rem; }
 .hint { font-size: 0.85rem; color: #6b7280; }
-tr.rejected { color: #b42318; }
-.tag { font-size: 0.75rem; color: #6b7280; background: #eef1f4; border-radius: 4px; padding: 0 0.3rem; margin-left: 0.3rem; }
+.tag { font-size: 0.75rem; color: #6b7280; background: #eef1f4; border-radius: 4px; padding: 0 0.3rem; margin-left: 0.3rem; white-space: nowrap; }
+
+/* 實驗結果比較的卡片 */
 .results { display: grid; gap: 0.5rem; }
 .results-row { display: contents; }
 .results-head { font-weight: 600; font-size: 0.9rem; align-self: center; }
@@ -37,3 +61,14 @@ tr.rejected { color: #b42318; }
 .card.clickable { cursor: pointer; transition: box-shadow 0.15s; }
 .card.clickable:hover { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); }
 .card.selected { outline: 2px solid #2563eb; }
+
+/* 窄螢幕（手機、低解析度投影）：左右兩欄改成上下排，卡片字變小、項目和數字不換行 */
+@media (max-width: 768px) {
+  .grid { grid-template-columns: 1fr; }
+  .file { margin-left: 0; }
+  .card { padding: 0.4rem 0.5rem; font-size: 0.75rem; }
+  .card dl { gap: 0.1rem 0.3rem; }
+  .card dt, .card dd { white-space: nowrap; }
+  section { padding: 0.75rem; }
+  .results { overflow-x: auto; }
+}
