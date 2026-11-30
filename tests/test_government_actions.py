@@ -56,11 +56,31 @@ def test_only_hungry_targets_hungry_citizens(world):
 
 def test_cash_transfer_and_tax(world):
     budget = world.government.budget
-    settle(world, d(T.CASH_TRANSFER, per_person=1), CFG)
-    assert world.government.budget == pytest.approx(budget - len(world.living()))
+    selfs = [c for c in world.living() if c.type == CitizenType.PRODUCER_SELF]
+    event = settle(world, d(T.CASH_TRANSFER, per_person=1), CFG)
+    traders = len(world.living()) - len(selfs)  # 自耕農不買賣，不會領到錢
+    assert event.payload["recipients"] == traders and all(c.money == 0 for c in selfs)
+    assert world.government.budget == pytest.approx(budget - traders)
     money = sum(c.money for c in world.living())
     settle(world, d(T.COLLECT_TAX, rate=0.1), CFG)
     assert sum(c.money for c in world.living()) == pytest.approx(money * 0.9)
+
+
+def test_cash_transfer_rejects_types_that_do_not_trade(world):
+    reason = validate(world, d(T.CASH_TRANSFER, per_person=1, target_type="producer_self"), CFG)
+    assert reason == "producer_self 不在市場買賣，拿到錢也不會買糧"
+    assert validate(world, d(T.CASH_TRANSFER, per_person=1, target_type="dependent"), CFG) is None
+
+
+def test_no_recipients_reason_lists_who_is_hungry(world):
+    for c in world.living():
+        c.hungry_days = 1 if c.type == CitizenType.DEPENDENT else 0
+    reason = validate(world, d(T.CASH_TRANSFER, per_person=1, only_hungry=True, target_type="consumer"), CFG)
+    assert reason == "沒有符合條件的平民：目前挨餓 5 人（dependent 5）"
+    for c in world.living():
+        c.hungry_days = 0
+    reason = validate(world, d(T.DISTRIBUTE_FOOD, qty_per_person=1, only_hungry=True), CFG)
+    assert reason == "沒有符合條件的平民：目前沒有人挨餓"
 
 
 def test_issue_currency_raises_customary_price(world):

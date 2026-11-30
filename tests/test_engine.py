@@ -246,7 +246,8 @@ def test_government_gets_one_decision_per_day(small_config):
     ]))
     budget = engine.world.government.budget
     events = engine.step()
-    assert engine.world.government.budget == budget - small_config.n_citizens  # 只執行第一個
+    traders = small_config.n_citizens - small_config.population["producer_self"]  # 自耕農不買賣，不會領到錢
+    assert engine.world.government.budget == budget - traders  # 只執行第一個
     rejected = [e for e in events if e.kind == "gov:rejected"]
     assert len(rejected) == 1 and "決策上限 1" in rejected[0].message
     assert engine.government_observation().recent_decisions[-1]["accepted"] is False

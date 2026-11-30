@@ -34,7 +34,8 @@ from civsim.world.government import (
 # v4：記憶字數上限、價格歷史；v5：說明價格上限的日子不算成功、反思報告拿掉均衡區間
 # v6：決策附上程式算好的趨勢與最近行動的效果、先寫 situation 再決定、行動分類；
 #     反思改成程式記錄天災結果 + LLM 只寫三個教訓清單、報告改成中文摘要
-GOV_PROMPT_VERSION = "gov-v6"
+# v7：dependent 改成用存款買糧；cash_transfer 只發給會買賣的人；反思報告列出被拒絕決策的參數
+GOV_PROMPT_VERSION = "gov-v7"
 CALL_POLICIES = ("always", "on_change")
 HUNGRY_TOLERANCE = 0.1  # on_change：挨餓人數的變化在人口的 10% 以內算沒變
 
@@ -47,7 +48,7 @@ DECISION_DOCS = {
     "release_reserve": '{"qty": 正數, "price": 最低願賣價（選填，不填 = 市價）}，把儲備掛賣單到市場，增加預算',
     "buy_reserve": '{"qty": 正數, "price": 最高願買價（選填，不填 = 習慣價格 × 2）}，用預算向市場買糧，會推高糧價',
     "import_food": '{"qty": 正數（每天最多 100）}，以習慣價格 × 1.5 向鎮外進口糧食到儲備',
-    "cash_transfer": f'{{"per_person": 正數, "only_hungry": 布林（選填）, {_TARGET}}}，用預算發錢給平民',
+    "cash_transfer": f'{{"per_person": 正數, "only_hungry": 布林（選填）, {_TARGET}}}，用預算發錢給會在市場買糧的平民（producer_self 不買賣，不會領到）',
     "price_cap": '{"price": 正數, "duration": 天數（整數）}，設定糧價上限',
     "collect_tax": f'{{"rate": 0 到 1 的比例, {_TARGET}}}，收取平民持有貨幣的比例到預算',
     "issue_currency": '{"amount": 正數}，發行新貨幣到預算，習慣價格會隨貨幣量上升',
@@ -110,7 +111,7 @@ def build_system_prompt(action_types: Iterable[GovernmentActionType] = Governmen
 - 你看得到昨天的成交價、這次週期（上次重置以來）每天的成交價（price_history）、自己的預算與儲備、人口、死亡與挨餓人數、平民的 id 與類型、目前的價格上限，看不到平民各自的存糧與存款。
 - 「程式幫你算好的趨勢」和「你最近的決策與之後的變化」是程式從上面這些資料算出來的，沒有額外的資訊。
 - 沒有人會告訴你正常的糧價是多少，請從價格歷史與你的記憶自己判斷。
-- 平民類型：producer_trader（種糧並賣掉多的）、producer_self（自耕自食，不買賣）、consumer（打工，用錢買糧）、dependent（不生產也不買賣，存糧吃完只能靠政府發糧）。
+- 平民類型：producer_trader（種糧並賣掉多的）、producer_self（自耕自食，不買賣）、consumer（打工，用錢買糧）、dependent（不生產也沒有收入，用存款買糧，錢和糧用完只能靠政府）。
 - 平民依固定規則工作與交易，有一部分人不會服從你的政策。
 - 你的決策由模擬引擎驗證；資源不足或違反社會規則的決策會被拒絕，拒絕理由會出現在近期決策裡。
 - 每次天災的評估期結束後，社會會被重置回天災前的狀態，只有你的記憶會留下來。
@@ -335,7 +336,10 @@ def _decision_counts(decisions: list[dict]) -> list[tuple[str, list[dict]]]:
 
 
 def summarize_decisions(decisions: list[dict]) -> list[str]:
-    """依類型統計這次週期的決策：次數、哪幾天、用過的參數、被拒絕的理由。逐筆列出對小模型來說太長也太雜。"""
+    """依類型統計這次週期的決策：次數、哪幾天、用過的參數、被拒絕的參數與理由。逐筆列出對小模型來說太長也太雜。
+
+    被拒絕的參數也要列出來：只寫「被拒絕 44 次」的話，政府看不出是哪個參數（例如 target_type）造成的，反思學不到。
+    """
     lines = []
     for type_, ds in _decision_counts(decisions):
         line = f"- {type_}：{len(ds)} 次（{_tick_ranges([d.get('tick') for d in ds])}）"
@@ -345,8 +349,13 @@ def summarize_decisions(decisions: list[dict]) -> list[str]:
             line += "，參數：" + "；".join(params[:3]) + ("等" if len(params) > 3 else "")
         rejected = [d for d in ds if d.get("accepted") is False]
         if rejected:
+            line += f"，其中 {len(rejected)} 次被拒絕"
+            bad = list(dict.fromkeys(_params_text(d.get("params")) for d in rejected))
+            bad = [p for p in bad if p != "{}"]
+            if bad:
+                line += "，被拒絕的參數：" + "；".join(bad[:3]) + ("等" if len(bad) > 3 else "")
             reasons = list(dict.fromkeys(str(d.get("rejected_reason") or "未說明") for d in rejected))
-            line += f"，其中 {len(rejected)} 次被拒絕，理由：" + "；".join(reasons[:3])
+            line += "，理由：" + "；".join(reasons[:3])
         lines.append(line)
     return lines
 

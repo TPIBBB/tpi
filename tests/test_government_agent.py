@@ -214,7 +214,7 @@ def test_reflection_prompt_is_a_chinese_summary():
     assert prompt.startswith("## 這次天災（第 2 次，乾旱）的結果")
     assert "- 結果：失敗" in prompt and "有 4 天價格是被你的價格上限壓住的" in prompt
     assert '- price_cap：2 次（第 26–27 天），參數：{"duration": 5, "price": 4.5}' in prompt
-    assert "其中 1 次被拒絕，理由：不能亂殺平民" in prompt
+    assert '其中 1 次被拒絕，被拒絕的參數：{"target": "c00"}，理由：不能亂殺平民' in prompt
 
 
 def test_reflection_prompt_hides_equilibrium_band():

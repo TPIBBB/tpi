@@ -7,6 +7,7 @@ LLM 可能回傳任何內容，所以每個參數都要檢查型別與範圍。
 from __future__ import annotations
 
 import math
+from collections import Counter
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
@@ -114,11 +115,25 @@ def _citizen_type(params: dict) -> CitizenType | None:
         raise InvalidParams(f"未知的平民類型 {value!r}") from None
 
 
-def _recipients(world: WorldState, params: dict):
+def _recipients(world: WorldState, params: dict, *, cash: bool = False):
+    """發糧／發錢的對象。發錢（cash=True）只發給會在市場買糧的人：不買賣的人拿到錢也不會用。"""
     only_hungry = _flag(params, "only_hungry")
     type_ = _citizen_type(params)
     return [c for c in world.living()
-            if (not only_hungry or c.hungry_days > 0) and (type_ is None or c.type == type_)]
+            if (not only_hungry or c.hungry_days > 0) and (type_ is None or c.type == type_)
+            and (not cash or c.type.trades)]
+
+
+def _no_recipients(world: WorldState, params: dict) -> str:
+    """沒有人符合條件時的拒絕原因。附上各類型的挨餓人數，政府才知道是哪個條件不符（只描述現況，不建議怎麼做）。"""
+    reason = "沒有符合條件的平民"
+    if not _flag(params, "only_hungry"):
+        return reason
+    hungry = Counter(c.type for c in world.living() if c.hungry_days > 0)
+    if not hungry:
+        return f"{reason}：目前沒有人挨餓"
+    detail = "、".join(f"{t.value} {hungry[t]}" for t in CitizenType if hungry[t])
+    return f"{reason}：目前挨餓 {sum(hungry.values())} 人（{detail}）"
 
 
 def _default_buy_price(world: WorldState) -> float:
@@ -151,7 +166,7 @@ def _validate(world: WorldState, d: GovernmentDecision, config: GovernmentConfig
         qty = _num(p, "qty_per_person")
         need = qty * len(_recipients(world, p))
         if need == 0:
-            return "沒有符合條件的平民"
+            return _no_recipients(world, p)
         if need > gov.food_reserve + 1e-9:
             return f"儲備不足：需要 {need:g}，只有 {gov.food_reserve:g}"
         return None
@@ -180,9 +195,12 @@ def _validate(world: WorldState, d: GovernmentDecision, config: GovernmentConfig
 
     if d.type == t.CASH_TRANSFER:
         per = _num(p, "per_person")
-        need = per * len(_recipients(world, p))
+        type_ = _citizen_type(p)
+        if type_ is not None and not type_.trades:
+            return f"{type_.value} 不在市場買賣，拿到錢也不會買糧"
+        need = per * len(_recipients(world, p, cash=True))
         if need == 0:
-            return "沒有符合條件的平民"
+            return _no_recipients(world, p)
         if need > gov.budget + 1e-9:
             return f"預算不足：需要 {need:g}，只有 {gov.budget:g}"
         return None
@@ -253,7 +271,7 @@ def settle(world: WorldState, decision: GovernmentDecision, config: GovernmentCo
 
     elif decision.type == t.CASH_TRANSFER:
         per = float(p["per_person"])
-        people = _recipients(world, p)
+        people = _recipients(world, p, cash=True)
         for c in people:
             c.money += per
         gov.budget -= per * len(people)

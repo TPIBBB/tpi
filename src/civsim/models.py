@@ -17,12 +17,12 @@ GOV_ID = "gov"  # 政府在事件紀錄與委託簿裡的 id
 
 
 class CitizenType(str, Enum):
-    """平民的四種特性：有無產出 × 有無買賣。"""
+    """平民的四種類型：有無產出 × 有無收入 × 有無買賣。"""
 
     PRODUCER_TRADER = "producer_trader"  # 有產出、有買賣：種糧，把多的賣掉
     PRODUCER_SELF = "producer_self"  # 有產出、沒買賣：自耕自食，多的自己囤著
     CONSUMER = "consumer"  # 沒產出、有買賣：打工領固定收入，用錢買糧
-    DEPENDENT = "dependent"  # 沒產出、沒買賣：只吃存糧，吃完只能靠政府
+    DEPENDENT = "dependent"  # 沒產出、沒收入、有買賣：用存款買糧，錢和糧用完只能靠政府發錢或發糧
 
     @property
     def produces(self) -> bool:
@@ -30,7 +30,12 @@ class CitizenType(str, Enum):
 
     @property
     def trades(self) -> bool:
-        return self in (CitizenType.PRODUCER_TRADER, CitizenType.CONSUMER)
+        return self in (CitizenType.PRODUCER_TRADER, CitizenType.CONSUMER, CitizenType.DEPENDENT)
+
+    @property
+    def works(self) -> bool:
+        """能打工領 wage。dependent 會買賣但沒有收入，所以和 consumer 分開。"""
+        return self == CitizenType.CONSUMER
 
 
 class ActionType(str, Enum):

@@ -17,9 +17,10 @@ class CitizenConfig:
     """平民的初始狀態與生產參數。dict 的 key 是 CitizenType 的值。"""
 
     initial_food: dict[str, float] = field(default_factory=lambda: {
-        "producer_trader": 10.0, "producer_self": 10.0, "consumer": 6.0, "dependent": 3.0,  # dependent 只帶幾天的糧，之後要靠政府
+        "producer_trader": 10.0, "producer_self": 10.0, "consumer": 6.0, "dependent": 3.0,
     })
     initial_money: dict[str, float] = field(default_factory=lambda: {
+        # dependent 會買糧但沒有收入也沒有存款：要靠政府發錢（拿去買糧）或發糧
         "producer_trader": 30.0, "producer_self": 0.0, "consumer": 40.0, "dependent": 0.0,
     })
     initial_jitter: float = 0.5  # 初始存糧與存款 × U(1-jitter, 1+jitter)，避免大家同一天去買糧
