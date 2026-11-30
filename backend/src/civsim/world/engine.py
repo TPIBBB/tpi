@@ -32,7 +32,7 @@ from civsim.storage.recorder import NullRecorder, Recorder
 from civsim.world import rules
 from civsim.world.disasters import Disaster, begin_tick_events, build_schedule, disaster_at
 from civsim.world.equilibrium import EquilibriumBand, calibrate, converged_world
-from civsim.world.government import GovernmentDecision, GovernmentObservation, settle, validate
+from civsim.world.government import GovernmentDecision, GovernmentObservation, hungry_by_type, settle, validate
 from civsim.world.market import settle_market
 from civsim.world.setup import create_world
 from civsim.world.social_rules import MODES, find_violations, load_rules
@@ -92,8 +92,11 @@ class SimulationEngine:
         from civsim.agents import build_citizens
 
         self.cycle = cycle
-        self.rng = random.Random(f"{self.config.seed}:engine:{cycle}")
-        self.citizens: dict[str, AgentController] = build_citizens(self.world, self.config, cycle)
+        # identical_cycles：每個週期都用第 0 個週期的亂數，政府做一樣的事就會得到一樣的結果，
+        # 結果的差異只來自政府的決策，比較得出它有沒有越做越好
+        key = 0 if self.config.disasters.identical_cycles else cycle
+        self.rng = random.Random(f"{self.config.seed}:engine:{key}")
+        self.citizens: dict[str, AgentController] = build_citizens(self.world, self.config, key)
         self.cycle_history: list[dict] = []
         self.cycle_decisions: list[dict] = []  # 這次週期政府的所有決策結果（反思報告用）
         self.gov_actions_yesterday: list[dict] = []
@@ -138,6 +141,7 @@ class SimulationEngine:
             hungry=sum(1 for c in w.living() if c.hungry_days > 0),
             price_cap={"price": cap, "until": w.market.price_cap_until} if cap is not None else None,
             citizens=[{"id": c.id, "type": c.type.value} for c in w.living()],
+            hungry_by_type=hungry_by_type(w),
             recent_decisions=self.cycle_decisions[-self.config.government.recent_decisions:],
             price_history=self._price_history(),
         )
