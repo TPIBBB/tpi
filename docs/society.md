@@ -16,7 +16,7 @@
 | `producer_trader` | 10 | ✅ | ✅ | 收成 ＋ 一張買或賣單 | 存糧不到安全天數 × 3 就收成；同一天存糧超過安全天數的部分拿去賣，低於安全天數就買 |
 | `producer_self` | 5 | ✅ | ❌ | 收成 | 存糧不到安全天數 × 3 就收成 |
 | `consumer` | 20 | ❌ | ✅ | 打工 ＋ 一張買或賣單 | 每天打工；同一天存糧低於安全天數就買 |
-| `dependent` | 5 | ❌ | ❌ | 休息 | 只帶約 3 天的存糧，之後只能靠政府發糧（社會上一直存在、需要政府照顧的人） |
+| `dependent` | 5 | ❌ | ✅ | 一張買或賣單（不能打工） | 沒有收入也沒有存款；存糧低於安全天數就用手上的錢買糧。校準期的前幾天就把糧吃完，之後每個週期都從 0 元、0 糧開始，要靠政府發錢或發糧（社會上一直存在、需要政府照顧的人） |
 
 - 偷懶（`sloth`）的那天不生產，但照樣買賣。什麼都不做就是休息（`idle`）。
 - 收成：每次 `harvest_min`～`harvest_max`（5～9）隨機，天災時乘上 `food_multiplier`。
@@ -201,7 +201,7 @@ p* = w × c* × P₀ / (1 − (1 − w) × c*)
 | `release_reserve` | `qty`、`price`（不填 = 市價單） | 把儲備掛賣單到市場 |
 | `buy_reserve` | `qty`、`price`（不填 = 習慣價格 × 2） | 用預算掛買單 |
 | `import_food` | `qty`（每天最多 100） | 以習慣價格 × 1.5 進口到儲備 |
-| `cash_transfer` | `per_person`、`only_hungry`、`target_type` | 用預算發錢 |
+| `cash_transfer` | `per_person`、`only_hungry`、`target_type` | 用預算發錢，只發給會買賣的人（`producer_self` 不會領到；指定 `target_type: producer_self` 會被拒絕） |
 | `price_cap` | `price`、`duration` | 設定價格上限 |
 | `collect_tax` | `rate`、`target_type` | 收取平民持有貨幣的比例 |
 | `issue_currency` | `amount` | 增加預算，習慣價格依貨幣量倍率上升 |
@@ -210,6 +210,7 @@ p* = w × c* × P₀ / (1 − (1 − w) × c*)
 
 - 政府**一天只能做一個決策**（`max_decisions_per_day: 1`）。多送的決策會被拒絕並記錄理由，政府隔天看得到。不想行動就回傳 `idle` 或空清單。
 - 參數型別、範圍、預算與儲備都會檢查；被拒絕的理由會出現在政府隔天的 `recent_decisions`。
+- 發糧、發錢因為沒有符合條件的平民而被拒絕時，理由會說明是哪個條件不符，並附上各類型的挨餓人數（例如「指定 target_type=consumer 且 only_hungry=true，但挨餓的 consumer 有 0 人（目前挨餓的：dependent 5 人）」）。政府的觀察裡也有各類型的挨餓人數（`hungry_by_type`）。
 
 ## 社會規則（`world/social_rules.py`、`rules/*.yaml`）
 

@@ -47,6 +47,14 @@ def test_consumer_works_and_buys_on_the_same_day_when_low():
     assert types(decide(world, c, agent)) == [ActionType.WORK]
 
 
+def test_dependent_buys_with_money_but_never_works():
+    world, c, agent = make(CitizenType.DEPENDENT, food=0, money=20)
+    (buy,) = decide(world, c, agent)
+    assert buy.type == ActionType.BUY and rules.validate(world, buy) is None
+    world, c, agent = make(CitizenType.DEPENDENT, food=0, money=0)  # 沒錢就只能等政府
+    assert types(decide(world, c, agent)) == [ActionType.IDLE]
+
+
 def test_farmer_harvests_and_sells_on_the_same_day():
     world, c, agent = make(CitizenType.PRODUCER_TRADER, food=8)
     c.persona = replace(c.persona, risk_tolerance=0.5, gluttony=0.0)  # 安全存量 4 天：多 4 單位可賣，又不到 12 天
@@ -93,8 +101,9 @@ def test_plan_day_keeps_one_production_and_one_trade():
 
 
 def test_types_limit_actions():
-    world, dep, _ = make(CitizenType.DEPENDENT)
-    assert rules.validate(world, Action(dep.id, ActionType.BUY, {"qty": 1, "price": 1})) is not None
+    world, dep, _ = make(CitizenType.DEPENDENT, money=5)
+    assert rules.validate(world, Action(dep.id, ActionType.BUY, {"qty": 1, "price": 1})) is None
+    assert rules.validate(world, Action(dep.id, ActionType.WORK, {})) is not None  # 會買賣，但不能打工
     world, selfc, _ = make(CitizenType.PRODUCER_SELF)
     assert rules.validate(world, Action(selfc.id, ActionType.SELL, {"qty": 1, "price": 1})) is not None
     world, con, _ = make(CitizenType.CONSUMER, money=1)
