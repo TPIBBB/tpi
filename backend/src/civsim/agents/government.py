@@ -36,7 +36,8 @@ from civsim.world.government import (
 #     反思改成程式記錄天災結果 + LLM 只寫三個教訓清單、報告改成中文摘要
 # v7：觀察加上各類型的挨餓人數（hungry_by_type）；被拒絕的決策在反思報告與天災紀錄裡保留參數，
 #     教訓才記得住「是哪個參數被拒絕」（正式實驗 1：C 組同一個 target_type 被拒了五次天災）
-GOV_PROMPT_VERSION = "gov-v7"
+# v8：dependent 改成會買糧（用政府發的錢）；cash_transfer 只發給會買賣的人（producer_self 領不到）
+GOV_PROMPT_VERSION = "gov-v8"
 CALL_POLICIES = ("always", "on_change")
 HUNGRY_TOLERANCE = 0.1  # on_change：挨餓人數的變化在人口的 10% 以內算沒變
 
@@ -49,7 +50,7 @@ DECISION_DOCS = {
     "release_reserve": '{"qty": 正數, "price": 最低願賣價（選填，不填 = 市價）}，把儲備掛賣單到市場，增加預算',
     "buy_reserve": '{"qty": 正數, "price": 最高願買價（選填，不填 = 習慣價格 × 2）}，用預算向市場買糧，會推高糧價',
     "import_food": '{"qty": 正數（每天最多 100）}，以習慣價格 × 1.5 向鎮外進口糧食到儲備',
-    "cash_transfer": f'{{"per_person": 正數, "only_hungry": 布林（選填）, {_TARGET}}}，用預算發錢給平民',
+    "cash_transfer": f'{{"per_person": 正數, "only_hungry": 布林（選填）, {_TARGET}}}，用預算發錢給會在市場買糧的平民（producer_self 不買賣，不會領到）',
     "price_cap": '{"price": 正數, "duration": 天數（整數）}，設定糧價上限',
     "collect_tax": f'{{"rate": 0 到 1 的比例, {_TARGET}}}，收取平民持有貨幣的比例到預算',
     "issue_currency": '{"amount": 正數}，發行新貨幣到預算，習慣價格會隨貨幣量上升',
@@ -112,7 +113,7 @@ def build_system_prompt(action_types: Iterable[GovernmentActionType] = Governmen
 - 你看得到昨天的成交價、這次週期（上次重置以來）每天的成交價（price_history）、自己的預算與儲備、人口、死亡與挨餓人數、各類型平民各有幾人挨餓（hungry_by_type）、平民的 id 與類型、目前的價格上限，看不到平民各自的存糧與存款。
 - 「程式幫你算好的趨勢」和「你最近的決策與之後的變化」是程式從上面這些資料算出來的，沒有額外的資訊。
 - 沒有人會告訴你正常的糧價是多少，請從價格歷史與你的記憶自己判斷。
-- 平民類型：producer_trader（種糧並賣掉多的）、producer_self（自耕自食，不買賣）、consumer（打工，用錢買糧）、dependent（不生產也不買賣，存糧吃完只能靠政府發糧）。
+- 平民類型：producer_trader（種糧並賣掉多的）、producer_self（自耕自食，不買賣）、consumer（打工，用錢買糧）、dependent（不生產也沒有收入，用存款買糧，錢和糧用完只能靠政府）。
 - 平民依固定規則工作與交易，有一部分人不會服從你的政策。
 - 你的決策由模擬引擎驗證；資源不足或違反社會規則的決策會被拒絕，拒絕理由會出現在近期決策裡。
 - 每次天災的評估期結束後，社會會被重置回天災前的狀態，只有你的記憶會留下來。

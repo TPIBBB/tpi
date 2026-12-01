@@ -24,6 +24,7 @@ PROMPT_FINGERPRINTS = {
     "gov-v5": "42d4af2a1e6a8421",
     "gov-v6": "e646c39f856f6296",
     "gov-v7": "1b4086b176006678",
+    "gov-v8": "b4883619e17192f7",
 }
 
 

@@ -46,21 +46,17 @@ class RuleBasedCitizen:
         def add(type_: ActionType, reason: str, **params) -> None:
             plan.append(Action(self.agent_id, type_, params, reason))
 
-        if me.type == CitizenType.DEPENDENT:
-            add(ActionType.IDLE, "沒有產出也不買賣，只吃存糧")
-            return plan
-
         # 生產：有產出的人存糧不到安全天數 × 3 就收成；打工族每天打工。偷懶的人今天不生產
         if me.type.produces:
             if lazy:
                 pass
             elif days < safety * 3:
                 add(ActionType.HARVEST, "收成" if me.type.trades else "自耕自食")
-        elif not lazy:
+        elif me.type.works and not lazy:
             add(ActionType.WORK, "打工")
 
         # 買賣：用今天開始時的存糧判斷（還不知道今天會收成多少）
-        # 有買賣的人（農商、打工族）存糧低於安全天數就買；打工族不賣糧
+        # 有買賣的人（農商、打工族、依賴者）存糧低於安全天數就買；只有農商賣糧
         if me.type.trades and days < safety:
             urgency = min(1.0, max(0.0, 1 - days / safety))
             price = round(max(mc.min_price, ref * (1 + mc.urgency_premium * urgency)), 4)
