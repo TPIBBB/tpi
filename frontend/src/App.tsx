@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { listRuns, loadRun, parseJsonl, type PublishedRun } from "./api/client";
+import { listModels, listRuns, loadRun, parseJsonl, runModel, type PublishedRun } from "./api/client";
 import { PHASE_LABEL, type DisasterReport, type EquilibriumBand, type TickMetrics } from "./api/types";
 import { AgentTable } from "./components/AgentTable";
 import { DecisionPanel } from "./components/DecisionPanel";
@@ -88,10 +88,16 @@ export default function App() {
         {runs.length > 0 && (
           <select value={runId ?? ""} onChange={(e) => (e.target.value ? setRunId(e.target.value) : backToLive())}>
             {!STATIC && <option value="">即時（連後端）</option>}
-            {runs.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.label}
-              </option>
+            {listModels(runs).map((m) => (
+              <optgroup key={m} label={m}>
+                {runs
+                  .filter((r) => runModel(r) === m)
+                  .map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.label}
+                    </option>
+                  ))}
+              </optgroup>
             ))}
           </select>
         )}

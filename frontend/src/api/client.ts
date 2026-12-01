@@ -26,6 +26,20 @@ export function parseJsonl<T>(text: string): T[] {
 export interface PublishedRun {
   id: string;
   label: string;
+  /** 用哪個模型跑的，例如 "Qwen3-30B"；實驗結果比較會依模型分開顯示 */
+  model?: string;
+}
+
+/** 沒有標 model 的實驗歸到這一類 */
+export const UNKNOWN_MODEL = "未標示模型";
+
+export function runModel(run: PublishedRun): string {
+  return run.model?.trim() || UNKNOWN_MODEL;
+}
+
+/** 依 index.json 裡第一次出現的順序列出所有模型 */
+export function listModels(runs: PublishedRun[]): string[] {
+  return [...new Set(runs.map(runModel))];
 }
 
 async function getStatic(path: string): Promise<string> {

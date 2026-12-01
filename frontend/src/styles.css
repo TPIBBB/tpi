@@ -46,6 +46,9 @@ tr.rejected { color: #b42318; }
 .tag { font-size: 0.75rem; color: #6b7280; background: #eef1f4; border-radius: 4px; padding: 0 0.3rem; margin-left: 0.3rem; white-space: nowrap; }
 
 /* 實驗結果比較的卡片 */
+.model-tabs { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.25rem 0 0.5rem; }
+.model-tabs button { padding: 0.3rem 0.8rem; border-radius: 999px; border: 1px solid #cbd5e1; background: #fff; color: #1f2937; cursor: pointer; font-size: 0.9rem; }
+.model-tabs button.active { background: #1e3a5f; border-color: #1e3a5f; color: #fff; }
 .results { display: grid; gap: 0.5rem; }
 .results-row { display: contents; }
 .results-head { font-weight: 600; font-size: 0.9rem; align-self: center; }

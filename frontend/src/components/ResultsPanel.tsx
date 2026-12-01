@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { loadRun, type PublishedRun } from "../api/client";
+import { listModels, loadRun, runModel, type PublishedRun } from "../api/client";
 import type { DisasterReport, TickMetrics } from "../api/types";
 
 interface RunResult {
@@ -73,7 +73,7 @@ function ResultCard({ r, prev, hungry, prevHungry, selected, onClick }: CardProp
   );
 }
 
-/** 同時讀所有已發布的實驗，每次天災一列、每組一欄，比較結果 */
+/** 同時讀所有已發布的實驗，選一個模型後，每次天災一列、該模型的每組一欄，比較結果 */
 interface ResultsPanelProps {
   runs: PublishedRun[];
   selectedId: string | null; // 下方正在顯示的實驗，卡片會加上外框
@@ -81,22 +81,47 @@ interface ResultsPanelProps {
 }
 
 export function ResultsPanel({ runs, selectedId, onSelect }: ResultsPanelProps) {
-  const [results, setResults] = useState<RunResult[]>([]);
+  const [allResults, setAllResults] = useState<RunResult[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const models = listModels(runs);
+  const [model, setModel] = useState<string | null>(null);
 
   useEffect(() => {
     Promise.all(runs.map((run) => loadRun(run.id).then(({ reports, metrics }) => ({ run, reports, metrics }))))
-      .then(setResults)
+      .then(setAllResults)
       .catch((err) => setError(`讀不到實驗結果：${err}`));
   }, [runs]);
 
+  // 從上方選單或網址換到別的模型的實驗時，比較表也切到那個模型
+  useEffect(() => {
+    const run = runs.find((r) => r.id === selectedId);
+    if (run) setModel(runModel(run));
+  }, [selectedId, runs]);
+
   if (error) return <p className="error">{error}</p>;
+  const current = model !== null && models.includes(model) ? model : models[0];
+  const results = allResults.filter((x) => runModel(x.run) === current);
   if (results.length === 0) return null;
 
   const rounds = Math.max(...results.map((x) => x.reports.length));
   return (
     <section>
       <h2>實驗結果比較</h2>
+      {models.length > 1 && (
+        <div className="model-tabs" role="tablist" aria-label="選擇模型">
+          {models.map((m) => (
+            <button
+              key={m}
+              role="tab"
+              aria-selected={m === current}
+              className={m === current ? "active" : ""}
+              onClick={() => setModel(m)}
+            >
+              {m}
+            </button>
+          ))}
+        </div>
+      )}
       <p className="hint">↓ 比同一組上一次天災低（進步）　↑ 比上一次高（退步）　滑鼠移到項目名稱上可以看說明　點卡片可以在下方查看那一組</p>
       <div className="results" style={{ gridTemplateColumns: `5rem repeat(${results.length}, 1fr)` }}>
         <div />
