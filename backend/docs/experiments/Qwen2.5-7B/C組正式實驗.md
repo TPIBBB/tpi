@@ -13,11 +13,11 @@
 | 天災／評估 | 5 次乾旱；每次乾旱 8 天，評估 15 天 |
 | 社會規則 | `rules/v0.yaml`，`enforce` |
 | Git | `be9444587c017f06c45e5c4b558bcc8d5c430810`；`dirty: false` |
-設定依據：[meta.json](../../runs/group_c/seed45/meta.json)。
+設定依據：[meta.json](../../../runs/group_c/seed45/meta.json)。
 
 ## 二、實驗結果
 
-價格均衡帶為 **2.0856–2.2614**，均值 **2.1735**。評估判準為：評估期內首次進入均衡帶後，須維持在均衡帶內至評估期末才算成功；`price_capped: true` 的日子不計為恢復日。判定實作見 [goals.py](../../src/civsim/analysis/goals.py)。
+價格均衡帶為 **2.0856–2.2614**，均值 **2.1735**。評估判準為：評估期內首次進入均衡帶後，須維持在均衡帶內至評估期末才算成功；`price_capped: true` 的日子不計為恢復日。判定實作見 [goals.py](../../../src/civsim/analysis/goals.py)。
 
 | 乾旱 | 評估 Tick | 最高紀錄價格（穩定期至評估期） | 評估期受上限日數 | 挨餓人天 | 死亡 | 評估結果 |
 |---:|---:|---|---:|---:|---:|---|
@@ -30,7 +30,7 @@
 
 全程最高未受限價格為 **41.884**；最高受上限約束的紀錄價格為 **2.5**。第一場評估期雖有 9 天受限，仍在最後一天以未受限價格 2.1963 回到均衡帶並達成評估條件。其餘四場評估期均沒有受限日，且未恢復。
 
-結果依據：[summary.json](../../runs/group_c/seed45/summary.json)、[metrics.jsonl](../../runs/group_c/seed45/metrics.jsonl)。
+結果依據：[summary.json](../../../runs/group_c/seed45/summary.json)、[metrics.jsonl](../../../runs/group_c/seed45/metrics.jsonl)。
 
 ### 2.1 主要結果解讀
 

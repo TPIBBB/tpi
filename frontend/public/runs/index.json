@@ -1,4 +1,6 @@
 [
+  { "id": "group_a/qwen3-seed45", "label": "A 組正式實驗 2：無政府記憶、有社會規則、5 次乾旱（Qwen3-30B-A3B-Instruct-2507-FP8、gov-v8、seed 45）" },
+  { "id": "group_c/qwen3-seed45", "label": "C 組正式實驗 2：有政府記憶、有社會規則、5 次乾旱（Qwen3-30B-A3B-Instruct-2507-FP8、gov-v8、seed 45）" },
   { "id": "group_a/seed45", "label": "A 組正式實驗：無政府記憶、有社會規則、5 次乾旱（Qwen2.5-7B-Instruct、gov-v6、seed 45）" },
   { "id": "group_c/seed45", "label": "C 組正式實驗：有政府記憶、有社會規則、5 次乾旱（Qwen2.5-7B-Instruct、gov-v6、seed 45）" }
 ]
