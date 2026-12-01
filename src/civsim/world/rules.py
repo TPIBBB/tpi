@@ -7,7 +7,7 @@
 | producer_trader（有產出、有買賣） | harvest | buy 或 sell |
 | producer_self（有產出、沒買賣） | harvest | — |
 | consumer（沒產出、有買賣） | work | buy 或 sell |
-| dependent（沒產出、沒買賣） | — | — |
+| dependent（沒產出、沒收入、有買賣） | — | buy 或 sell |
 
 什麼都不做就是 idle。結算順序是先生產、再下單，所以當天收成的糧可以當天賣。
 """
@@ -50,10 +50,10 @@ def allowed_actions(citizen: Citizen) -> set[ActionType]:
     allowed = {ActionType.IDLE}
     if citizen.type.produces:
         allowed.add(ActionType.HARVEST)
+    if citizen.type.works:
+        allowed.add(ActionType.WORK)
     if citizen.type.trades:
         allowed |= {ActionType.BUY, ActionType.SELL}
-        if not citizen.type.produces:
-            allowed.add(ActionType.WORK)
     return allowed
 
 
