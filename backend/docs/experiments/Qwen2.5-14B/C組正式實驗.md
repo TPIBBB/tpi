@@ -1,4 +1,4 @@
-# C 組正式實驗報告：Qwen2.5-14B-Instruct Seed 45
+# C 組正式實驗報告：Seed 45（Qwen2.5-14B-Instruct，gov-v8）
 
 ## 一、實驗設定
 
