@@ -5,6 +5,10 @@
   { "id": "group_c/breeze-seed45", "model": "Breeze-7B", "label": "C 組正式實驗 3：有政府記憶、有社會規則、5 次乾旱（Breeze-7B-Instruct-v1_0、gov-v8、seed 45）" },
   { "id": "group_a/qwen3-seed45", "model": "Qwen3-30B", "label": "A 組正式實驗 2：無政府記憶、有社會規則、5 次乾旱（Qwen3-30B-A3B-Instruct-2507-FP8、gov-v8、seed 45）" },
   { "id": "group_c/qwen3-seed45", "model": "Qwen3-30B", "label": "C 組正式實驗 2：有政府記憶、有社會規則、5 次乾旱（Qwen3-30B-A3B-Instruct-2507-FP8、gov-v8、seed 45）" },
+  { "id": "group_a/qwen3-learning-seed45", "model": "Qwen3-30B(2)", "label": "A 組學習實驗：無政府記憶、有社會規則、8 次相同乾旱（Qwen3-30B-A3B-Instruct-2507-FP8、gov-v9、seed 45）" },
+  { "id": "group_c/qwen3-learning-seed45", "model": "Qwen3-30B(2)", "label": "C 組學習實驗：有政府記憶、有社會規則、8 次相同乾旱（Qwen3-30B-A3B-Instruct-2507-FP8、gov-v9、seed 45）" },
+  { "id": "group_a/qwen3-learning-v10-seed45", "model": "Qwen3-30B(3)", "label": "A 組學習實驗：無政府記憶、有社會規則、8 次相同乾旱（Qwen3-30B-A3B-Instruct-2507-FP8、gov-v10、seed 45）" },
+  { "id": "group_c/qwen3-learning-v10-seed45", "model": "Qwen3-30B(3)", "label": "C 組學習實驗：有政府記憶、有社會規則、8 次相同乾旱（Qwen3-30B-A3B-Instruct-2507-FP8、gov-v10、seed 45）" },
   { "id": "group_a/qwen2.5-7B-seed45", "model": "Qwen2.5-7B", "label": "A 組正式實驗：無政府記憶、有社會規則、5 次乾旱（Qwen2.5-7B-Instruct、gov-v6、seed 45）" },
   { "id": "group_c/qwen2.5-7B-seed45", "model": "Qwen2.5-7B", "label": "C 組正式實驗：有政府記憶、有社會規則、5 次乾旱（Qwen2.5-7B-Instruct、gov-v6、seed 45）" }
 ]
