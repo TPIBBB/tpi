@@ -1,4 +1,6 @@
 [
+  { "id": "group_a/yi-1.5-9B-seed45", "model": "Yi-1.5-9B", "label": "A 組正式實驗 5：無政府記憶、有社會規則、5 次乾旱（Yi-1.5-9B-Chat-16K、gov-v8、seed 45）" },
+  { "id": "group_c/yi-1.5-9B-seed45", "model": "Yi-1.5-9B", "label": "C 組正式實驗 5：有政府記憶、有社會規則、5 次乾旱（Yi-1.5-9B-Chat-16K、gov-v8、seed 45）" },
   { "id": "group_a/qwen2.5-14B-seed45", "model": "Qwen2.5-14B", "label": "A 組正式實驗 4：無政府記憶、有社會規則、5 次乾旱（Qwen2.5-14B-Instruct、gov-v8、seed 45）" },
   { "id": "group_c/qwen2.5-14B-seed45", "model": "Qwen2.5-14B", "label": "C 組正式實驗 4：有政府記憶、有社會規則、5 次乾旱（Qwen2.5-14B-Instruct、gov-v8、seed 45）" },
   { "id": "group_a/breeze-seed45", "model": "Breeze-7B", "label": "A 組正式實驗 3：無政府記憶、有社會規則、5 次乾旱（Breeze-7B-Instruct-v1_0、gov-v8、seed 45）" },
