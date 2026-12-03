@@ -122,7 +122,7 @@ $pw
 ```
 
 ```powershell
-# 前端（只在測試權限時用到）
+# 前端（網頁經過 digiRunner、檢查權限時用到）
 $b = New-Object byte[] 24; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); $pw = [Convert]::ToBase64String($b).Replace('+','-').Replace('/','_').TrimEnd('=')
 Add-Content .env "`nDIGIRUNNER_FRONTEND_CLIENT_ID=civsim-frontend`nDIGIRUNNER_FRONTEND_CLIENT_SECRET=$pw"
 $pw
@@ -138,7 +138,7 @@ echo "$pw"
 ```
 
 ```bash
-# 前端（只在測試權限時用到）
+# 前端（網頁經過 digiRunner、檢查權限時用到）
 pw=$(head -c 24 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n')
 printf '\nDIGIRUNNER_FRONTEND_CLIENT_ID=civsim-frontend\nDIGIRUNNER_FRONTEND_CLIENT_SECRET=%s\n' "$pw" >> .env
 echo "$pw"
@@ -296,6 +296,58 @@ run 20261129-a572：2 次經過 digiRunner 的呼叫（2026-11-29 01:41:02 ~ 202
 - 想**即時**看每次呼叫（除錯用）：「系統設定」→「Setting」把 `TSMP_ONLINE_CONSOLE` 改成 `true`，再到「系統設定」→「Online Console」，
   等級選 **DEBUG** 才看得到轉送的呼叫（`Src Url:` 開頭的行）。這頁只即時顯示、不會保存，也看不到是哪個 client，看完記得切回 INFO
 
+## 前端經過 digiRunner
+
+網頁（`tpi` repo 的 `frontend/`）可以改成經過 digiRunner 讀 `/world/*`，用前端的 client `civsim-frontend`：
+
+```
+瀏覽器 ──→ Vite 開發伺服器 :5173 ──→ digiRunner :31080 ──→ world-api :8000
+           網頁呼叫 /api/world/...     Vite 用前端帳號換 token、轉送
+```
+
+**為什麼要經過 Vite：** 網頁的程式碼在每個人的瀏覽器裡都看得到，帳密不能放在網頁裡。所以網頁只呼叫同一個網址的 `/api/...`，
+由 Vite（在電腦這端跑的 Node 程式）用帳密換 token、幫每個請求帶上，再轉給 digiRunner。網頁和 Vite 是同一個網址，也不會有跨網域（CORS）的問題。
+
+**只在本機的 `npm run dev` 有作用。** GitHub Pages 上的網頁是靜態檔案，沒有 Vite 可以換 token，維持讀已發布的實驗結果。
+
+### 要準備的
+
+1. 這台電腦照本文件做完第 0～6 步，檢查腳本全部 OK，特別是前端的三項：`/world/disasters`、`/runs` 放行，政府的路徑擋下。
+   digiRunner 只開放給本機，所以 Vite、digiRunner、world-api 要在**同一台電腦**
+2. `frontend/vite.config.ts` 有 digiRunner 的 proxy 設定（前端組維護）
+3. `frontend/.env` 寫這三行（`.env` 在前端的 `.gitignore` 裡，不會推上 GitHub）：
+
+   ```
+   VITE_API_BASE_URL=/api
+   DIGIRUNNER_FRONTEND_CLIENT_ID=civsim-frontend
+   DIGIRUNNER_FRONTEND_CLIENT_SECRET=<後端 .env 裡同名那一行的值>
+   ```
+
+   帳密的名稱**不能用 `VITE_` 開頭**：`VITE_` 開頭的變數會被打包進網頁，任何人都看得到。沒有寫帳密時，網頁和原本一樣直連 world-api
+
+### 啟動
+
+1. 後端資料夾：`docker compose up -d dgr`
+2. 後端資料夾：`python -m civsim serve --config configs/baseline.yaml`
+3. `frontend/`：`npm run dev`，終端機會出現 `[digiRunner] 以 civsim-frontend 換到 token，網頁的 /api/... 會經過 digiRunner`
+4. 打開 `http://localhost:5173`，選單選「即時（連後端）」
+
+Vite 啟動時換一次 token，之後每 12 小時換一次；收到 401（token 過期或 digiRunner 重開過）會馬上重換。
+
+### 確認真的經過 digiRunner
+
+| 檢查 | 怎麼看 | 應該要 |
+|---|---|---|
+| 請求的網址 | F12 → Network → 點 `metrics` → Headers 的 Request URL | `http://localhost:5173/api/world/metrics`，Status 200；**不是** `localhost:8000` |
+| 密碼沒有進網頁 | F12 → Sources → Ctrl+Shift+F 搜尋密碼的前幾個字 | 找不到 |
+| digiRunner 有把關 | 把 `frontend/.env` 的密碼改錯一個字，重開 `npm run dev` | 終端機出現「換 token 失敗」，網頁讀不到即時資料。測完改回來 |
+
+- 前端的呼叫也會記進 digiRunner 的存取紀錄（client 是 `civsim-frontend`），但 `/world/*` 的網址裡沒有 run_id，
+  所以 `civsim export-access-log` 不會匯出它們
+- 前端要用新的路徑時，要先在 digiRunner 註冊，並加進 `frontend-group`（見「world-api 新增或修改路徑時」），否則會收到 403
+- 改 `vite.config.ts` 的人注意：`npm run build` 會用 `tsc` 檢查這個檔案，前端沒有裝 Node 的型別（`@types/node`），
+  用到 `Buffer`、`process` 會讓部署網頁的 CI 失敗
+
 ## 政府 client 怎麼換 token
 
 給要改 `src/civsim/gateway/client.py` 的人：
@@ -320,6 +372,7 @@ run 20261129-a572：2 次經過 digiRunner 的呼叫（2026-11-29 01:41:02 ~ 202
 | 存取紀錄對應得到每個 run | ✅ digiRunner 的紀錄有網址（含 run_id）和 client，用 `civsim export-access-log` 匯出。2026-11-29 實測：`configs/baseline.yaml` 跑完 214 天，438 次呼叫全部對得到這個 run。**不需要 `X-Run-Id`**：digiRunner 的存取紀錄不存 header，對應 run 靠的是網址裡的 run_id |
 | LLM 政府經過 digiRunner 跑完整個 run | ✅ 2026-11-29 用 `configs/group_b.yaml` 實測：21 天、反思 1 次，44 次呼叫全部放行，約 3.5 分鐘（不含 Modal 冷啟動） |
 | 紀錄搬到歷史表、保留一年 | ⬜ 讀 digiRunner 原始碼得知，還沒實際看到搬移發生。不管保留多久，都**跑完就匯出** |
+| 前端經過 digiRunner | ✅ 2026-12-02 在前端組員的電腦實測：網頁的請求是 `localhost:5173/api/world/...`、Status 200，終端機有換到 token，網頁裡搜尋不到密碼 |
 
 ## 常見問題
 
@@ -343,6 +396,8 @@ run 20261129-a572：2 次經過 digiRunner 的呼叫（2026-11-29 01:41:02 ~ 202
 | 自己寫的 `.ps1` 中文變亂碼、怪錯誤 | Windows PowerShell 5.1 要用**帶 BOM 的 UTF-8** 存檔 |
 | 匯出說「沒有 run … 的紀錄」 | run_id 打錯；`civsim govern` 沒加 `--base-url http://localhost:31080`（沒經過 digiRunner）；或跑的時候還沒打開存取紀錄（第 5 步） |
 | 匯出說「找不到正在跑的 digiRunner」 | Docker Desktop 沒開，或 digiRunner 沒啟動（`docker compose up -d dgr`） |
+| 前端的終端機一直出現「換 token 失敗」 | digiRunner 沒開；或 `frontend/.env` 的帳密和後端 `.env`、後台的不一樣 |
+| 網頁的請求還是 `localhost:8000` | `frontend/.env` 的 `VITE_API_BASE_URL=/api` 沒生效：檢查拼字，改完要重開 `npm run dev` |
 
 ## world-api 新增或修改路徑時
 
@@ -357,7 +412,7 @@ run 20261129-a572：2 次經過 digiRunner 的呼叫（2026-11-29 01:41:02 ~ 202
 - 所有路徑的 No Auth 都要關著，否則任何程式不帶 token 就能呼叫，包括讀天災時間表
 - `civsim-gov` 永遠不能被授權 `frontend-group`
 - digiRunner 和 world-api 都只開放給本機
-- 前端在瀏覽器裡跑，如果要經過 digiRunner，帳密不能寫在前端程式碼裡，做法還在討論
+- 前端經過 digiRunner 時，帳密只放在 `frontend/.env`，由 Vite 換 token；不能寫進網頁程式碼，名稱也不能用 `VITE_` 開頭（見「前端經過 digiRunner」）
 
 ## 參考
 
