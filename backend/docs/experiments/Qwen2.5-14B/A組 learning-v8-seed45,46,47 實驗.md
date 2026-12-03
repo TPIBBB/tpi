@@ -24,8 +24,6 @@ A 組設定為 `memory: false`，因此本組是**無記憶基準組**，不能�
 | 社會規則 | `rules/v0.yaml`，`enforce` |
 | Git | `bc2b7ec03a36fa96ca319bab5ef89a8934e7c298`；`dirty: false` |
 
-設定依據：[Seed 45 meta.json](C:/Users/ASUS/tpi_backend/runs/batch-20261202-181804/group_a_learning/seed45/meta.json)、[Seed 46 meta.json](C:/Users/ASUS/tpi_backend/runs/batch-20261202-181804/group_a_learning/seed46/meta.json)、[Seed 47 meta.json](C:/Users/ASUS/tpi_backend/runs/batch-20261202-181804/group_a_learning/seed47/meta.json)。
-
 ## 三、評估方式
 
 評估期內，價格第一次進入均衡帶後，必須持續留在帶內至評估期結束才算成功。價格受上限壓制的日子不視為有效進入均衡帶；曾進入均衡帶但後續離帶仍判定失敗。挨餓人天、死亡及價格上限生效日數另行統計，不取代成功判定。

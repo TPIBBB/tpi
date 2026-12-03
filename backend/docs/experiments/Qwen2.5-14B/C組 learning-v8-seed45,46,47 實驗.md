@@ -1,5 +1,5 @@
-```markdown
 # C 組學習曲線實驗報告：Qwen2.5-14B-Instruct（Seed 45–47）
+
 ## 一、實驗目的與解讀範圍
 
 本次整理 C 組三個模擬 Seed（45、46、47）的八次連續乾旱結果，觀察不同 Seed 下，各次評估成功、挨餓人天及政府行動拒絕情形是否呈現一致變化，並檢視記憶更新與後續決策表現。
@@ -23,8 +23,6 @@ C 組設定為 `memory: true`，政府會在評估後反思並更新記憶，因
 | 穩定期／評估期 | 每次週期穩定期 20 天、評估期 15 天 |
 | 週期設定 | `identical_cycles: true`；每個 Seed 共 344 ticks |
 | 社會規則 | `rules/v0.yaml`，`enforce` |
-
-補充設定：dependent 初始存款為 0，但可以購買糧食；`cash_transfer` 發給具買賣資格的居民，`producer_self` 不符合資格。
 
 ## 三、評估方式
 
